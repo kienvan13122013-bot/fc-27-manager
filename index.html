@@ -6988,12 +6988,16 @@
         const k = acc.username.toLowerCase();
         const isMe = !!(currentUser && k === currentUser.toLowerCase());
         if (isMe && STATE.userClubId) {
+          const _lux = (typeof getLuxuryFlexStats === 'function') ? getLuxuryFlexStats() : { count: 0, badge: '', showcaseNames: [], topName: '' };
           byKey.set(k, {
             username: acc.username,
             clubId: STATE.userClubId,
             points: calcTrophyPoints(STATE.trophies),
             trophies: JSON.parse(JSON.stringify(STATE.trophies || [])),
             squadSnapshot: buildSquadSnapshot(STATE.userClubId),
+            luxuryCount: _lux.count || 0,
+            luxuryBadge: _lux.badge || '',
+            topLuxuryName: (_lux.showcaseNames && _lux.showcaseNames.length) ? _lux.showcaseNames.join(' • ') : (_lux.topName || ''),
             isReal: true,
             isCloud: _cloudStatus === 'online',
             isMe: true
@@ -7682,7 +7686,7 @@
                       <button onclick="buyLuxuryItem('${it.id}')" ${owned ? 'disabled' : ''} class="w-full py-2 rounded-xl text-xs font-black transition ${owned ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-400/30 cursor-default' : 'bg-amber-400 hover:brightness-110 text-slate-950'}">${owned ? 'Đã có trong bộ sưu tập' : 'Mua ngay'}</button>
                     </div>
                   </div>`;
-              }).join('') || `<div class="col-span-full p-8 text-center rounded-2xl bg-[#12202b] border border-white/10 text-xs text-slate-400">${_shopLuxCat === 'owned' ? 'Bạn chưa mua món đồ nào. Chọn mục Đồng hồ, Siêu xe hoặc Biệt thự để bắt đầu!' : 'Không tìm thấy món đồ khớp từ khóa.'}</div>`}
+              }).join('') || `<div class="col-span-full p-8 text-center rounded-2xl bg-[#12202b] border border-white/10 text-xs text-slate-400">${_shopLuxCat === 'showroom' ? 'Bạn chưa ghim món đồ nào lên Showroom. Hãy qua tab Đã mua và bấm nút 📌 Ghim BXH (tối đa 2 món) để khoe ngay trên BXH Online!' : (_shopLuxCat === 'owned' ? 'Bạn chưa mua món đồ nào. Chọn mục Đồng hồ, Siêu xe hoặc Biệt thự để bắt đầu!' : 'Không tìm thấy món đồ khớp từ khóa.')}</div>`}
             </div>
           ` : `
             <div class="p-3 rounded-xl bg-emerald-950/35 border border-emerald-400/30 text-xs text-emerald-200">
