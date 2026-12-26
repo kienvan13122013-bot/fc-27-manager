@@ -4503,6 +4503,21 @@
       }
       const art = STATE.news.find(a => a.id === artId);
       if (!art) return;
+      // Auto-build BLV match timeline for older saved match articles that didn't have one yet!
+      if (!Array.isArray(art.matchTimeline) || !art.matchTimeline.length) {
+        const scoreMatch = (art.title || '').match(/:\s*(.+?)\s+(\d+)[–-](\d+)\s+([^()]+)/);
+        if (scoreMatch) {
+          const hName = scoreMatch[1].trim().toLowerCase();
+          const hg = Number(scoreMatch[2]);
+          const ag = Number(scoreMatch[3]);
+          const aName = scoreMatch[4].trim().toLowerCase();
+          const hClub = CLUBS.find(c => c.name.toLowerCase() === hName) || CLUBS.find(c => hName.includes(c.name.toLowerCase())) || clubById(STATE.userClubId);
+          const aClub = CLUBS.find(c => c.name.toLowerCase() === aName) || CLUBS.find(c => aName.includes(c.name.toLowerCase())) || CLUBS.find(c => c.id !== hClub.id) || hClub;
+          if (hClub && aClub && typeof buildBLVMatchTimeline === 'function') {
+            art.matchTimeline = buildBLVMatchTimeline({ home: hClub.id, away: aClub.id }, hg, ag, null, null);
+          }
+        }
+      }
       openModal(`
         <div class="p-5 md:p-7">
           <div class="flex flex-wrap items-center gap-2 mb-2">
