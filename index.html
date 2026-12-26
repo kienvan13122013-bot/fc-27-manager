@@ -9927,79 +9927,203 @@
     function buildBLVMatchTimeline(fx, hg, ag, penData = null, liveEvents = null) {
       const h = clubById(fx.home) || { name: 'Đội nhà', abbr: 'HOM' };
       const a = clubById(fx.away) || { name: 'Đội khách', abbr: 'AWY' };
-      // If played Live 2D, preserve every real minute-by-minute event in chronological order!
       if (Array.isArray(liveEvents) && liveEvents.length >= 2) {
         const chrono = liveEvents.slice().reverse();
-        const extraTime = 2 + Math.floor(Math.random() * 4);
-        if (!chrono.some(e => e.includes('hết giờ') || e.includes('khép lại'))) {
+        const extraTime = 2 + Math.floor(Math.random() * 5);
+        if (!chrono.some(e => e.includes('hết giờ') || e.includes('khép lại') || e.includes('mãn cuộc'))) {
           chrono.push(`🔔 <b>90+${extraTime}'</b> — Trọng tài chính nổi hồi còi kết thúc trận đấu! Tỷ số chung cuộc: <b>${h.name} ${hg}–${ag} ${a.name}</b>${penData ? ` (Luân lưu ${penData.penH}–${penData.penA}, ${penData.winner} đi tiếp!)` : ''}.`);
         }
         return chrono;
       }
 
-      // Rich BLV-style generated report for quick-simulated matches
       const hSquad = STATE.players.filter(p => p.clubId === fx.home);
       const aSquad = STATE.players.filter(p => p.clubId === fx.away);
-      const pick = (arr, fb) => arr.length ? arr[Math.floor(Math.random() * arr.length)].name : fb;
-      const pickAtt = (arr, fb) => {
-        const atts = arr.filter(p => ['ST','LW','RW','CAM','CF','CM'].includes(p.pos));
-        return pick(atts.length ? atts : arr, fb);
+      const rpick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+      const pickBy = (squad, cond, fbArr, fbTxt) => {
+        const sub = squad.filter(cond);
+        const src = sub.length ? sub : (fbArr && fbArr.length ? fbArr : squad);
+        return src.length ? rpick(src).name : fbTxt;
       };
-      const items = [];
-      items.push({ m: 0, t: `🔔 <b>0'</b> — Tiếng còi khai cuộc vang lên! ${h.name} trong trang phục truyền thống giao bóng trước ${a.name} dưới bầu không khí nghẹt thở trên khán đài.` });
+      const pickGK = (sq, abbr) => pickBy(sq, p => p.pos === 'GK', sq, `thủ môn ${abbr}`);
+      const pickOut = (sq, abbr) => pickBy(sq, p => p.pos !== 'GK', sq, `cầu thủ ${abbr}`);
+      const pickDef = (sq, abbr) => pickBy(sq, p => ['CB','LB','RB','CDM'].includes(p.pos), sq.filter(p => p.pos !== 'GK'), `hậu vệ ${abbr}`);
+      const pickMid = (sq, abbr) => pickBy(sq, p => ['CM','CDM','CAM','LM','RM'].includes(p.pos), sq.filter(p => p.pos !== 'GK'), `tiền vệ ${abbr}`);
+      const pickAtt = (sq, abbr) => pickBy(sq, p => ['ST','LW','RW','CAM','CF','CM'].includes(p.pos), sq.filter(p => p.pos !== 'GK'), `tiền đạo ${abbr}`);
 
-      // Generate exact goal entries matching hg & ag
+      const kickoffs = [
+        `Tiếng còi khai cuộc vang lên! ${h.name} giao bóng trước ${a.name} dưới bầu không khí rực lửa trên khán đài.`,
+        `Trận đấu bắt đầu! ${a.name} giao bóng trước và ngay lập tức phất dài lên phần sân đối phương đầy táo bạo.`,
+        `Bóng chính thức lăn! Khán giả phủ kín bốn mặt khán đài chờ đợi màn đại chiến giữa ${h.name} và ${a.name}.`,
+        `Hiệp 1 khởi tranh! ${h.name} đẩy đội hình pressing tầm cao khiến hàng thủ ${a.name} phải chuyền về liên tục.`,
+        `Cơn mưa nhẹ lất phất càng làm mặt sân trơn hơn — hứa hẹn một trận cầu giàu tốc độ giữa ${h.name} và ${a.name}!`,
+        `Khói màu và tiếng hò reo vang dội! Trọng tài kiểm tra lần cuối hai thủ môn rồi thổi còi bắt đầu trận đấu.`,
+        `Nhịp điệu trận đấu được đẩy lên cực nhanh ngay sau tiếng còi đầu tiên. Cả hai đội đều không giấu ý đồ đánh phủ đầu.`,
+        `Đèn sân rực sáng trong buổi tối kịch tính! ${h.name} và ${a.name} bước vào 90 phút đầy duyên nợ.`,
+        `Hai đội trưởng bắt tay quyết liệt ở vòng tròn giữa sân. Trọng tài thổi còi — cuộc chiến chính thức mở màn!`,
+        `Khán đài chật kín không còn một chỗ trống! Ai sẽ làm chủ tuyến giữa trong những phút đầu tiên đây?`
+      ];
+      const htLines = [
+        'Hết hiệp 1! Hai đội rời sân tạm nghỉ với những toan tính chiến thuật nóng bỏng từ cả hai ban huấn luyện.',
+        'Trọng tài thổi còi khép lại 45 phút đầu tiên. Thế trận cởi mở với nhiều pha đôi công mãn nhãn.',
+        'Nghỉ giữa hiệp! Khu trung tuyến thực sự là điểm nóng với hàng loạt pha tranh chấp quyết liệt.',
+        'Tạm nghỉ sau hiệp 1 căng như dây đàn! Cả hai HLV chắc chắn sẽ có nhiều điều chỉnh trong phòng thay đồ.',
+        'Tiếng còi nghỉ giữa hiệp vang lên. Một hiệp đấu mà hàng thủ hai bên phải làm việc hết công suất.',
+        '45 phút đầu tiên trôi qua trong chớp mắt! Khán giả vẫn còn chưa hết xuýt xoa sau những cơ hội cuối hiệp.',
+        'Hai đội rời sân với những cái đầu nóng. Trọng tài phải liên tục nhắc nhở để hạ nhiệt.',
+        'Hiệp 1 khép lại với nhịp độ chóng mặt — hiệp 2 hứa hẹn còn bùng nổ hơn gấp bội!'
+      ];
+      const ftLines = [
+        'Tiếng còi mãn cuộc vang lên!',
+        'Trọng tài chính chỉ tay vào vòng tròn giữa sân — trận đấu chính thức khép lại!',
+        '90 phút nghẹt thở cuối cùng cũng kết thúc! Hai đội bắt tay trong tiếng vỗ tay không ngớt từ khán đài.',
+        'Hồi còi kết thúc trận đấu vang lên trong sự vỡ òa cảm xúc!',
+        'Khép lại một trận cầu đáng nhớ từ đầu đến cuối!',
+        'Tất cả đã cống hiến đến giọt mồ hôi cuối cùng — trận đấu hạ màn!'
+      ];
       const goalFlavors = [
         'đệm bóng cận thành lạnh lùng sau pha căng ngang chuẩn xác từng centimet',
         'cứa lòng chân phải vẽ đường cong tuyệt mỹ găm thẳng vào góc chữ A',
         'băng vào đánh đầu dũng mãnh từ quả phạt góc khiến thủ môn chỉ biết chôn chân',
         'bứt tốc xé toạc hàng thủ rồi dứt điểm sệt hiểm hóc qua hai chân thủ thành',
-        'nã đại bác tầm xa từ ngoài vòng cấm 25m, bóng đi căng như kẻ chỉ làm tung nóc lưới'
+        'nã đại bác tầm xa từ ngoài vòng cấm 25m, bóng đi căng như kẻ chỉ làm tung nóc lưới',
+        'xoay người dứt điểm một chạm đầy nhạy cảm ngay trong vòng 5m50',
+        'chớp thời cơ cực nhanh sau pha phá bóng lập bập của hậu vệ đối phương',
+        'phối hợp bật tường đập nhả xé nát hàng phòng ngự trước khi đặt lòng gọn gàng',
+        'đưa bóng dội mép dưới xà ngang bay thẳng vào lưới trong sự ngỡ ngàng của hàng thủ',
+        'lốp bóng tinh tế qua đầu thủ thành đang băng ra đầy mạo hiểm',
+        'vô-lê bóng sống không cần chạm đất khiến cả sân vận động đứng bật dậy vỗ tay',
+        'ngoặt bóng đánh lừa cả trung vệ lẫn thủ môn rồi nhẹ nhàng gạt bóng vào lưới trống',
+        'sút phạt hàng rào xoáy sát cột dọc gần khiến bức tường người đứng hình',
+        'vẩy má ngoài Trivela điệu nghệ đưa bóng lượn qua tầm với thủ thành',
+        'đánh gót đầy ngẫu hứng ngay trước mặt trung vệ đối phương',
+        'dứt điểm lạnh lùng trên chấm 11m đánh lừa hoàn toàn thủ môn',
+        'lao vào đá bồi như tên bắn sau cú cản phá đầu tiên của thủ thành',
+        'tâng bóng qua đầu hậu vệ rồi bắt vô-lê chéo góc cực kỳ đẳng cấp',
+        'băng cắt cột gần chạm bóng tinh tế từ đường tạt xoáy như đặt',
+        'đột phá cá nhân qua 3 cầu thủ rồi tung cú sút chìm sát mép cột dọc',
+        'đón đường chọc khe xé tuyến của đồng đội rồi sửa lòng lạnh như băng',
+        'sút bồi từ rìa vòng cấm sau pha phạt góc bị phá ra không hết tầm',
+        'dùng tốc độ vượt mặt hậu vệ biên rồi cứa lòng chân trái cực hiểm',
+        'dứt điểm bóng bật đất đầy khó chịu làm thủ môn không kịp khép góc'
       ];
-      let chH = 0, chA = 0;
+
+      const items = [{ m: 0, t: `🔔 <b>0'</b> — ${rpick(kickoffs)}` }];
+      const usedMins = new Set([0, 45]);
+      const randMin = (lo, hi) => {
+        for (let t = 0; t < 25; t++) {
+          const m = lo + Math.floor(Math.random() * (hi - lo + 1));
+          if (!usedMins.has(m)) { usedMins.add(m); return m; }
+        }
+        return lo + Math.floor(Math.random() * (hi - lo + 1));
+      };
+
+      // Exact score goals
       const goals = [];
-      for (let i = 0; i < hg; i++) goals.push({ side: 'h', m: 6 + Math.floor(Math.random() * 82) });
-      for (let i = 0; i < ag; i++) goals.push({ side: 'a', m: 6 + Math.floor(Math.random() * 82) });
+      for (let i = 0; i < hg; i++) goals.push({ side: 'h', m: randMin(3, 89) });
+      for (let i = 0; i < ag; i++) goals.push({ side: 'a', m: randMin(3, 89) });
       goals.sort((x, y) => x.m - y.m);
+      let chH = 0, chA = 0;
       goals.forEach(g => {
         if (g.side === 'h') {
           chH++;
-          const nm = pickAtt(hSquad, `Tiền đạo ${h.abbr}`);
-          items.push({ m: g.m, t: `⚽ <b>${g.m}' — VÀOOO!! ${chH}–${chA}!</b> <b>${nm}</b> (${h.abbr}) ${goalFlavors[Math.floor(Math.random()*goalFlavors.length)]}! Cả sân vận động như nổ tung!` });
+          items.push({ m: g.m, t: `⚽ <b>${g.m}' — VÀOOO!! ${chH}–${chA}!</b> <b>${pickAtt(hSquad, h.abbr)}</b> (${h.abbr}) ${rpick(goalFlavors)}!` });
         } else {
           chA++;
-          const nm = pickAtt(aSquad, `Tiền đạo ${a.abbr}`);
-          items.push({ m: g.m, t: `⚽ <b>${g.m}' — VÀOOO!! ${chH}–${chA}!</b> <b>${nm}</b> (${a.abbr}) ${goalFlavors[Math.floor(Math.random()*goalFlavors.length)]}!` });
+          items.push({ m: g.m, t: `⚽ <b>${g.m}' — VÀOOO!! ${chH}–${chA}!</b> <b>${pickAtt(aSquad, a.abbr)}</b> (${a.abbr}) ${rpick(goalFlavors)}!` });
         }
       });
 
-      // Add lively chances, cards & referee/VAR decisions
-      const m1 = 11 + Math.floor(Math.random() * 16);
-      items.push({ m: m1, t: `🧤 <b>${m1}'</b> — Suýt chút nữa có bàn thắng! Cú sút trái phá của <b>${pickAtt(hSquad, h.abbr)}</b> bị thủ môn ${a.abbr} bay người đẩy bóng dội xà ngang đầy ngoạn mục.` });
+      // Helper builder for cleaner 56-scenario pool
+      const ctx = (sH) => ({
+        sq: sH ? hSquad : aSquad,
+        oq: sH ? aSquad : hSquad,
+        ab: sH ? h.abbr : a.abbr,
+        ob: sH ? a.abbr : h.abbr
+      });
 
-      const m2 = 25 + Math.floor(Math.random() * 14);
-      items.push({ m: m2, t: `🟨 <b>${m2}'</b> — Trọng tài rút thẻ vàng cảnh cáo <b>${pick(aSquad, 'hậu vệ ' + a.abbr)}</b> sau pha kéo áo lộ liễu để ngăn cản một đợt phản công tốc độ.` });
+      // 56 DISTINCT POSITION-ACCURATE BLV SCENARIOS (4× expanded!)
+      const pool = [
+        (m, sH) => { const {sq,oq,ab,ob}=ctx(sH); return `🧤 <b>${m}'</b> — Cứu thua không tưởng! Cú sút trái phá của <b>${pickAtt(sq,ab)}</b> bị thủ môn <b>${pickGK(oq,ob)}</b> (${ob}) bay người đẩy vọt xà ngang!`; },
+        (m, sH) => { const {sq,oq,ab,ob}=ctx(sH); return `🧤 <b>${m}'</b> — Pha cản phá bằng đầu ngón tay! <b>${pickGK(oq,ob)}</b> (${ob}) từ chối bàn thắng mười mươi của <b>${pickAtt(sq,ab)}</b> trong thế đối mặt.`; },
+        (m, sH) => { const {sq,oq,ab,ob}=ctx(sH); return `🧤 <b>${m}'</b> — Đôi tay vàng của <b>${pickGK(oq,ob)}</b> (${ob})! Liên tiếp 2 pha cản phá xuất thần trước cú sút bồi của <b>${pickAtt(sq,ab)}</b>.`; },
+        (m, sH) => { const {sq,oq,ab,ob}=ctx(sH); return `🧤 <b>${m}'</b> — <b>${pickGK(oq,ob)}</b> (${ob}) lao ra đấm bóng giải nguy chuẩn xác giữa vòng vây cầu thủ ${ab}.`; },
+        (m, sH) => { const {sq,oq,ab,ob}=ctx(sH); return `🧤 <b>${m}'</b> — Một pha phản xạ xuất thần của <b>${pickGK(oq,ob)}</b> (${ob}) ngay trên vạch 5m50 khiến <b>${pickAtt(sq,ab)}</b> chỉ biết ôm đầu.`; },
+        (m, sH) => { const {sq,ab}=ctx(sH); return `🧤 <b>${m}'</b> — Thủ môn <b>${pickGK(sq,ab)}</b> (${ab}) phát bóng dài chuẩn xác vượt tuyến hơn 60m mở ra đợt phản công chớp nhoáng.`; },
+        (m, sH) => { const {sq,ab}=ctx(sH); return `🧤 <b>${m}'</b> — Chơi chân cực tự tin! <b>${pickGK(sq,ab)}</b> (${ab}) bình tĩnh ngoặt bóng qua mặt tiền đạo đối phương đang áp sát.`; },
+        (m, sH) => { const {sq,oq,ab,ob}=ctx(sH); return `🟨 <b>${m}'</b> — Thẻ vàng! <b>${pickDef(sq,ab)}</b> (${ab}) buộc phải kéo áo phạm lỗi chiến thuật để ngăn pha phản công tốc độ của <b>${pickAtt(oq,ob)}</b>.`; },
+        (m, sH) => { const {sq,ab}=ctx(sH); return `🟨 <b>${m}'</b> — Trọng tài rút thẻ vàng cảnh cáo thủ môn <b>${pickGK(sq,ab)}</b> (${ab}) vì lỗi câu giờ khi phát bóng lên!`; },
+        (m, sH) => { const {sq,ab}=ctx(sH); return `🟨 <b>${m}'</b> — Thẻ vàng cho <b>${pickMid(sq,ab)}</b> (${ab}) sau pha vào bóng chậm nhịp ngay khu vực vòng tròn giữa sân.`; },
+        (m, sH) => { const {sq,ab}=ctx(sH); return `🟨 <b>${m}'</b> — <b>${pickOut(sq,ab)}</b> (${ab}) lĩnh thẻ vàng vì lỗi phản ứng gay gắt với quyết định của trọng tài chính.`; },
+        (m, sH) => { const {sq,ab}=ctx(sH); return `🟨 <b>${m}'</b> — Pha xoạc bóng quyết liệt của <b>${pickDef(sq,ab)}</b> (${ab}) đi trúng người thay vì trúng bóng — trọng tài lập tức rút thẻ vàng!`; },
+        (m, sH) => { const {sq,ab}=ctx(sH); return `🟨 <b>${m}'</b> — <b>${pickAtt(sq,ab)}</b> (${ab}) nhận thẻ vàng vì lỗi đá bóng đi sau khi trọng tài đã thổi còi.`; },
+        (m, sH) => { const {sq,ab}=ctx(sH); return `🟨 <b>${m}'</b> — Trọng tài rút thẻ vàng cảnh cáo <b>${pickOut(sq,ab)}</b> (${ab}) vì lỗi ngã vờ trong vòng cấm!`; },
+        (m, sH) => { const {ab}=ctx(sH); return `🟨 <b>${m}'</b> — Không chỉ trên sân nóng mà ngoài đường biên cũng nóng! HLV trưởng ${ab} bị trọng tài rút thẻ vàng vì rời khỏi khu kỹ thuật.`; },
+        (m, sH) => { const {sq,ab}=ctx(sH); return `🚩 <b>${m}'</b> — Trọng tài biên phất cờ việt vị! Pha thoát xuống đưa bóng vào lưới của <b>${pickAtt(sq,ab)}</b> (${ab}) bị từ chối vì sớm hơn nửa bước chân.`; },
+        (m, sH) => { const {sq,ab}=ctx(sH); return `🚩 <b>${m}'</b> — Đường chọc khe cực hay cho <b>${pickAtt(sq,ab)}</b> (${ab}) nhưng cờ việt vị đã được phất lên đúng lúc.`; },
+        (m, sH) => { const {sq,ab}=ctx(sH); return `🚩 <b>${m}'</b> — Tổ VAR mất gần 90 giây kẻ vạch công nghệ bán tự động: <b>${pickAtt(sq,ab)}</b> (${ab}) việt vị đúng... mũi giày!`; },
+        (m, sH) => { const {sq,ab}=ctx(sH); return `📺 <b>${m}' — KIỂM TRA VAR!</b> Trọng tài ra màn hình xem lại pha ngã trong vòng cấm của <b>${pickAtt(sq,ab)}</b> (${ab})... Quyết định cuối cùng: KHÔNG có penalty!`; },
+        (m, sH) => { const {sq,oq,ab,ob}=ctx(sH); return `📺 <b>${m}' — BÀN THẮNG BỊ HỦY!</b> <b>${pickAtt(sq,ab)}</b> (${ab}) sút tung lưới nhưng VAR phát hiện pha đẩy người trước đó với <b>${pickDef(oq,ob)}</b> (${ob}).`; },
+        (m, sH) => { const {sq,ab}=ctx(sH); return `📺 <b>${m}' — VAR SOÁT LỖI CHẠM TAY!</b> Bóng sượt qua tay <b>${pickDef(sq,ab)}</b> (${ab}) trong vòng cấm nhưng trọng tài xác định tay đã khép sát người.`; },
+        (m, sH) => { const {sq,oq,ab,ob}=ctx(sH); return `📺 <b>${m}' — VAR KIỂM TRA THẺ ĐỎ!</b> Pha va chạm giữa <b>${pickDef(sq,ab)}</b> (${ab}) và <b>${pickAtt(oq,ob)}</b> (${ob}) khiến cả sân nín thở... Cuối cùng trọng tài giữ nguyên thẻ vàng.`; },
+        (m, sH) => { const {sq,ab}=ctx(sH); return `🔥 <b>${m}'</b> — Bóng dội cột dọc! Cú cứa lòng điệu nghệ từ sát rìa 16m50 của <b>${pickAtt(sq,ab)}</b> (${ab}) làm rung chuyển khung thành!`; },
+        (m, sH) => { const {sq,ab}=ctx(sH); return `🔥 <b>${m}'</b> — Xà ngang cứu thua! Cú sút xa sấm sét của <b>${pickMid(sq,ab)}</b> (${ab}) đập mạnh xà ngang dội ngược ra ngoài đầy tiếc nuối.`; },
+        (m, sH) => { const {sq,ab}=ctx(sH); return `🔥 <b>${m}'</b> — Bóng lăn ngang vạch vôi! Sau quả phạt góc hỗn loạn của ${ab}, không một cái chân nào kịp chạm bóng trước khi đối thủ phá ra.`; },
+        (m, sH) => { const {sq,ab}=ctx(sH); return `🔥 <b>${m}'</b> — Siêu phẩm hụt! <b>${pickAtt(sq,ab)}</b> (${ab}) ngả bàn đèn móc bóng đẹp mắt nhưng bóng đi vọt xà trong gang tấc.`; },
+        (m, sH) => { const {sq,ab}=ctx(sH); return `🔥 <b>${m}'</b> — <b>${pickAtt(sq,ab)}</b> (${ab}) cứa lòng chệch cột dọc chỉ khoảng 10 centimet! Khán đài ôm đầu tiếc nuối đồng loạt.`; },
+        (m, sH) => { const {sq,ab}=ctx(sH); return `🔥 <b>${m}'</b> — Pha độc diễn ngoạn mục! <b>${pickAtt(sq,ab)}</b> (${ab}) xâu kim hậu vệ đối phương rồi sút căng đưa bóng sát mép lưới ngoài.`; },
+        (m, sH) => { const {oq,ob}=ctx(sH); return `🛡️ <b>${m}'</b> — Pha cứu thua trên vạch vôi! Trung vệ <b>${pickDef(oq,ob)}</b> (${ob}) lao về đánh đầu giải nguy khi bóng chỉ còn cách lưới đúng gang tấc.`; },
+        (m, sH) => { const {oq,ob}=ctx(sH); return `🛡️ <b>${m}'</b> — Tắc bóng đỉnh cao! <b>${pickDef(oq,ob)}</b> (${ob}) xoạc bóng chính xác tuyệt đối ngay trong vòng cấm khiến đối thủ không kịp vung chân.`; },
+        (m, sH) => { const {oq,ob}=ctx(sH); return `🛡️ <b>${m}'</b> — Bức tường thép! <b>${pickDef(oq,ob)}</b> (${ob}) liên tiếp cản phá 2 cú dứt điểm bằng ngực và đầu gối cực kỳ lăn xả.`; },
+        (m, sH) => { const {sq,oq,ab,ob}=ctx(sH); return `🛡️ <b>${m}'</b> — <b>${pickDef(oq,ob)}</b> (${ob}) đọc bài quá hay, cắt gọn đường chọc khe xuyên tuyến tưởng như đã mở toang khung thành cho <b>${pickAtt(sq,ab)}</b>.`; },
+        (m, sH) => { const {oq,ob}=ctx(sH); return `🛡️ <b>${m}'</b> — Không chiến áp đảo! <b>${pickDef(oq,ob)}</b> (${ob}) bật cao nhất vòng cấm đánh đầu phá bóng giải tỏa áp lực cho ${ob}.`; },
+        (m, sH) => { const {sq,ab}=ctx(sH); return `🌀 <b>${m}'</b> — Cú sút phạt hàng rào đầy uy lực của <b>${pickAtt(sq,ab)}</b> (${ab}) vẽ đường cong sạt mép trên xà ngang ra ngoài!`; },
+        (m, sH) => { const {sq,ab}=ctx(sH); return `🌀 <b>${m}'</b> — Đá phạt sệt đầy quái chiêu của <b>${pickMid(sq,ab)}</b> (${ab}) luồn dưới hàng rào nhưng bóng đi đúng vị trí thủ môn chờ sẵn.`; },
+        (m, sH) => { const {sq,ab}=ctx(sH); return `🌀 <b>${m}'</b> — Quả phạt góc xoáy thẳng vào khung thành từ <b>${pickMid(sq,ab)}</b> (${ab}) khiến thủ môn đối phương phải vất vả đẩy bóng qua xà.`; },
+        (m, sH) => { const {sq,ab}=ctx(sH); return `🔄 <b>${m}'</b> — Điều chỉnh chiến thuật: Ban huấn luyện ${ab} rút <b>${pickOut(sq,ab)}</b> ra nghỉ để tung nhân tố mới giàu tốc độ vào sân.`; },
+        (m, sH) => { const {sq,ab}=ctx(sH); return `🔄 <b>${m}'</b> — HLV ${ab} thay liền 2 vị trí nhằm tăng cường sức ép ở hai hành lang cánh trong quãng thời gian còn lại.`; },
+        (m, sH) => { const {sq,ab}=ctx(sH); return `🔄 <b>${m}'</b> — <b>${pickOut(sq,ab)}</b> (${ab}) rời sân trong tiếng vỗ tay tán thưởng của khán giả sau khi chạy gần 10km cống hiến hết mình.`; },
+        (m, sH) => { const {sq,ab}=ctx(sH); return `🚑 <b>${m}'</b> — Trận đấu tạm gián đoạn ít phút khi <b>${pickOut(sq,ab)}</b> (${ab}) nằm sân căng cơ, đội ngũ y tế lập tức vào sân chăm sóc.`; },
+        (m, sH) => { const {sq,ab}=ctx(sH); return `🚑 <b>${m}'</b> — Pha va chạm trên không khiến <b>${pickDef(sq,ab)}</b> (${ab}) choáng nhẹ; rất may anh đã ra hiệu có thể tiếp tục thi đấu.`; },
+        (m, sH) => { const {sq,ab}=ctx(sH); return `⚔️ <b>${m}'</b> — Thế trận đôi công mãn nhãn! Pha phản công 3 đánh 2 của ${ab} kết thúc bằng đường chuyền hơi sâu khiến <b>${pickAtt(sq,ab)}</b> không kịp chạm bóng.`; },
+        (m, sH) => { const {sq,ab}=ctx(sH); return `⚔️ <b>${m}'</b> — Nhịp độ nghẹt thở! ${ab} phối hợp một chạm liên tiếp 9 đường chuyền trước khi cú sút cuối của <b>${pickMid(sq,ab)}</b> bị chặn lại.`; },
+        (m, sH) => { const {sq,ab}=ctx(sH); return `⚔️ <b>${m}'</b> — Bứt tốc thần tốc bên cánh! <b>${pickAtt(sq,ab)}</b> (${ab}) bỏ lại hậu vệ biên cả 3 mét rồi căng ngang cắt mặt khung thành nhưng không có người băng cắt.`; },
+        (m, sH) => { const {sq,ab}=ctx(sH); return `⚔️ <b>${m}'</b> — Pressing tầm cao phát huy tác dụng! <b>${pickMid(sq,ab)}</b> (${ab}) cướp bóng ngay trước vòng 16m50 nhưng lại dứt điểm vội ra ngoài.`; },
+        (m, sH) => { const {sq,ab}=ctx(sH); return `🎯 <b>${m}'</b> — Đường chuyền đổi cánh dài 50m đẹp như mơ của <b>${pickMid(sq,ab)}</b> (${ab}) đặt đồng đội vào thế thuận lợi bên hành lang phải.`; },
+        (m, sH) => { const {sq,ab}=ctx(sH); return `🎯 <b>${m}'</b> — Pha xử lý mềm như lụa! <b>${pickAtt(sq,ab)}</b> (${ab}) đỡ bóng một chạm dính chân rồi tung đường đánh gót điệu nghệ làm khán đài trầm trồ.`; },
+        (m, sH) => { const {sq,ab}=ctx(sH); return `😤 <b>${m}'</b> — Hai đội xảy ra lời qua tiếng lại sau pha phạm lỗi ở giữa sân! Trọng tài phải đứng vào giữa tách các cầu thủ để giữ cái đầu lạnh.`; },
+        (m, sH) => { const {sq,ab}=ctx(sH); return `😤 <b>${m}'</b> — <b>${pickAtt(sq,ab)}</b> (${ab}) tỏ rõ vẻ thất vọng sau khi đường chuyền quyết định của đồng đội đi quá mạnh.`; },
+        (m, sH) => { const {sq,ab}=ctx(sH); return `🌧️ <b>${m}'</b> — Mặt sân ướt khiến bóng nảy khá khó lường! <b>${pickMid(sq,ab)}</b> (${ab}) trượt chân đúng lúc chuẩn bị tung cú sút xa.`; },
+        (m, sH) => { const {sq,ab}=ctx(sH); return `📢 <b>${m}'</b> — Tiếng trống và tiếng hát của cổ động viên ${ab} dội vang khắp sân vận động tiếp lửa cho từng pha lên bóng!`; },
+        (m, sH) => { const {sq,ab}=ctx(sH); return `😅 <b>${m}'</b> — Khoảnh khắc hài hước hiếm hoi! Một quả bóng thứ hai bất ngờ lăn vào sân buộc trọng tài phải tạm dừng trận đấu vài giây.`; },
+        (m, sH) => { const {sq,ab}=ctx(sH); return `⚡ <b>${m}'</b> — Phản công như điện xẹt! Từ quả phạt góc của đối thủ, ${ab} chỉ mất đúng 8 giây để đưa bóng tới sát khung thành bên kia.`; },
+        (m, sH) => { const {sq,ab}=ctx(sH); return `🧠 <b>${m}'</b> — Pha che bóng quá kinh nghiệm của <b>${pickDef(sq,ab)}</b> (${ab}) giúp đội nhà thoát pressing và giành lại quả phát bóng lên an toàn.`; },
+        (m, sH) => { const {sq,ab}=ctx(sH); return `👟 <b>${m}'</b> — Cú nã đại bác chân trái từ cự ly 30m của <b>${pickMid(sq,ab)}</b> (${ab}) bay căng như tên lửa nhưng lại hơi cao so với xà ngang.`; },
+        (m, sH) => { const {sq,ab}=ctx(sH); return `🤝 <b>${m}'</b> — Tinh thần fair-play tuyệt đẹp! <b>${pickOut(sq,ab)}</b> (${ab}) chủ động đá bóng ra biên khi thấy cầu thủ đối phương nằm sân.` }
+      ];
 
-      const m3 = 38 + Math.floor(Math.random() * 6);
-      items.push({ m: m3, t: `🚩 <b>${m3}'</b> — Trọng tài biên phất cờ báo việt vị! Bàn thắng của ${pickAtt(aSquad, a.abbr)} bị từ chối sau tín hiệu từ tổ VAR.` });
-
-      items.push({ m: 45, t: `⏸ <b>45+2'</b> — Hết hiệp 1! Hai đội rời sân tạm nghỉ với thế trận giằng co hấp dẫn và nhiều pha tranh chấp nảy lửa ở khu trung tuyến.` });
-
-      const m4 = 52 + Math.floor(Math.random() * 14);
-      items.push({ m: m4, t: `📺 <b>${m4}' — TÌNH HUỐNG VAR!</b> Trọng tài chính ra màn hình ngoài đường biên xem lại pha ngã trong vòng cấm của <b>${pickAtt(hSquad, h.abbr)}</b>... Quyết định cuối cùng: không có penalty, bóng tiếp tục lăn!` });
-
-      const m5 = 68 + Math.floor(Math.random() * 12);
-      items.push({ m: m5, t: `🔥 <b>${m5}'</b> — Sóng gió liên tiếp! <b>${pickAtt(aSquad, a.abbr)}</b> thử vận may bằng cú vô-lê sát rìa 16m50 nhưng bóng đi chệch cột dọc trong gang tấc.` });
-
-      if (Math.random() < 0.45) {
-        const m6 = 76 + Math.floor(Math.random() * 10);
-        items.push({ m: m6, t: `🟨 <b>${m6}'</b> — Thẻ vàng tiếp theo được rút ra cho <b>${pick(hSquad, 'tiền vệ ' + h.abbr)}</b> vì lỗi vào bóng quyết liệt ở giữa sân. Nhịp độ trận đấu bị đẩy lên cực cao!` });
+      // Shuffle pool and pick 7-12 unique random events distributed across H1 and H2
+      const shuffled = pool.slice().sort(() => Math.random() - 0.5);
+      const count = 7 + Math.floor(Math.random() * 6);
+      for (let i = 0; i < count; i++) {
+        const m = i % 2 === 0 ? randMin(4, 44) : randMin(46, 89);
+        const sH = Math.random() < 0.5;
+        items.push({ m, t: shuffled[i](m, sH) });
+      }
+      // Rare red card (~18% chance)
+      if (Math.random() < 0.18) {
+        const sH = Math.random() < 0.5;
+        const m = randMin(28, 87);
+        const sq = sH ? hSquad : aSquad, ab = sH ? h.abbr : a.abbr;
+        items.push({ m, t: `🟥 <b>${m}' — THẺ ĐỎ!</b> <b>${pickDef(sq, ab)}</b> (${ab}) phạm lỗi thô bạo ngăn cản cơ hội ghi bàn rõ rệt và bị truất quyền thi đấu!` });
       }
 
-      const added = 3 + Math.floor(Math.random() * 3);
+      const htAdd = 1 + Math.floor(Math.random() * 4);
+      items.push({ m: 45, t: `⏸ <b>45+${htAdd}'</b> — ${rpick(htLines)}` });
       items.sort((x, y) => x.m - y.m);
+
+      const ftAdd = 2 + Math.floor(Math.random() * 5);
       const out = items.map(x => x.t);
-      out.push(`🔔 <b>90+${added}'</b> — Trọng tài nổi hồi còi mãn cuộc! Trận đấu khép lại với tỷ số <b>${h.name} ${hg}–${ag} ${a.name}</b>${penData ? ` (Luân lưu: ${penData.penH}–${penData.penA}, <b>${penData.winner}</b> giành chiến thắng nghẹt thở!)` : ''}.`);
+      out.push(`🔔 <b>90+${ftAdd}'</b> — ${rpick(ftLines)} Chung cuộc: <b>${h.name} ${hg}–${ag} ${a.name}</b>${penData ? ` (Luân lưu: ${penData.penH}–${penData.penA}, <b>${penData.winner}</b> đi tiếp!)` : ''}.`);
       return out;
     }
 
