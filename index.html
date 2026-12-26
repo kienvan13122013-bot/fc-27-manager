@@ -7258,7 +7258,7 @@
     ];
 
     const LUX_PHOTO_CACHE = {};
-    try { Object.assign(LUX_PHOTO_CACHE, JSON.parse(localStorage.getItem('fc27_lux_photos_v6') || '{}')); } catch (_) {}
+    try { Object.assign(LUX_PHOTO_CACHE, JSON.parse(localStorage.getItem('fc27_lux_photos_v7') || '{}')); } catch (_) {}
     const LUX_PHOTO_PENDING = new Set();
 
     function makeLuxFallback(cat, brand) {
@@ -7342,10 +7342,15 @@
           if (r2.ok) {
             const d2 = await r2.json();
             const pages = Object.values(d2?.query?.pages || {}).sort((a, b) => (a.index || 99) - (b.index || 99));
+            const brandKey = (it.brand || '').toLowerCase().split(/[-\s]/)[0];
+            const qFirst = (it.q || '').toLowerCase().split(/\s+/)[0];
             for (const pg of pages) {
+              const tLow = (pg.title || '').toLowerCase();
               const desc = (pg.description || '').toLowerCase();
               const u = pg?.thumbnail?.source || '';
-              if (u && !BAD_LUX_DESC_RE.test(desc) && !BAD_LUX_IMG_RE.test(u)) { url = u; break; }
+              if (!u || BAD_LUX_DESC_RE.test(desc) || BAD_LUX_IMG_RE.test(u)) continue;
+              if (it.cat === 'car' && brandKey.length >= 3 && !tLow.includes(brandKey) && !(qFirst.length >= 3 && tLow.includes(qFirst))) continue;
+              url = u; break;
             }
           }
           applyLuxPhoto(it.id, url);
@@ -7356,7 +7361,7 @@
         }
       }));
       chunk.forEach(it => LUX_PHOTO_PENDING.delete(it.id));
-      try { localStorage.setItem('fc27_lux_photos_v6', JSON.stringify(LUX_PHOTO_CACHE)); } catch (_) {}
+      try { localStorage.setItem('fc27_lux_photos_v7', JSON.stringify(LUX_PHOTO_CACHE)); } catch (_) {}
       if (_luxBatchQueue.length) _luxBatchTimer = setTimeout(flushLuxPhotoBatch, 40);
     }
 
