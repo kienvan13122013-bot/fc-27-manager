@@ -10055,15 +10055,29 @@
         return chrono;
       }
 
-      const hSquad = STATE.players.filter(p => p.clubId === fx.home);
-      const aSquad = STATE.players.filter(p => p.clubId === fx.away);
+      const getStartingXI = (clubId) => {
+        const full = STATE.players.filter(p => p.clubId === clubId);
+        if (clubId === STATE.userClubId && Array.isArray(STATE.lineupIds) && STATE.lineupIds.length >= 11) {
+          const xi = STATE.lineupIds.map(id => full.find(p => p.id === id)).filter(Boolean);
+          if (xi.length >= 11) return xi;
+        }
+        const gks = full.filter(p => p.pos === 'GK').sort((x, y) => (y.ovr || 0) - (x.ovr || 0));
+        const outs = full.filter(p => p.pos !== 'GK').sort((x, y) => (y.ovr || 0) - (x.ovr || 0));
+        return (gks.length ? [gks[0]] : []).concat(outs.slice(0, gks.length ? 10 : 11));
+      };
+      const hSquad = getStartingXI(fx.home);
+      const aSquad = getStartingXI(fx.away);
+      const hGKPlayer = hSquad.find(p => p.pos === 'GK') || STATE.players.find(p => p.clubId === fx.home && p.pos === 'GK') || null;
+      const aGKPlayer = aSquad.find(p => p.pos === 'GK') || STATE.players.find(p => p.clubId === fx.away && p.pos === 'GK') || null;
+      const hGKName = hGKPlayer ? hGKPlayer.name : `thủ môn ${h.abbr}`;
+      const aGKName = aGKPlayer ? aGKPlayer.name : `thủ môn ${a.abbr}`;
       const rpick = (arr) => arr[Math.floor(Math.random() * arr.length)];
       const pickBy = (squad, cond, fbArr, fbTxt) => {
         const sub = squad.filter(cond);
         const src = sub.length ? sub : (fbArr && fbArr.length ? fbArr : squad);
         return src.length ? rpick(src).name : fbTxt;
       };
-      const pickGK = (sq, abbr) => pickBy(sq, p => p.pos === 'GK', sq, `thủ môn ${abbr}`);
+      const pickGK = (sq, abbr) => (sq === hSquad ? hGKName : (sq === aSquad ? aGKName : `thủ môn ${abbr}`));
       const pickOut = (sq, abbr) => pickBy(sq, p => p.pos !== 'GK', sq, `cầu thủ ${abbr}`);
       const pickDef = (sq, abbr) => pickBy(sq, p => ['CB','LB','RB','CDM'].includes(p.pos), sq.filter(p => p.pos !== 'GK'), `hậu vệ ${abbr}`);
       const pickMid = (sq, abbr) => pickBy(sq, p => ['CM','CDM','CAM','LM','RM'].includes(p.pos), sq.filter(p => p.pos !== 'GK'), `tiền vệ ${abbr}`);
