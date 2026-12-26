@@ -9751,9 +9751,24 @@
         const pickIdx = avail[Math.floor(Math.random() * avail.length)];
         STATE._usedPressIdxs.push(pickIdx);
         const row = P30[pickIdx];
+        const extraPairs = [
+          [
+            { label: 'Châm biếm hài hước', text: `Hỏi khó thế này thì để tôi gọi điện cho HLV ${opp.name} trả lời hộ nhé! Nói đùa thôi, anh em đều rất thoải mái và sẵn sàng.`, morale: 5, board: 0, boost: 0.007 },
+            { label: 'Phân tích chuyên môn', text: `Chìa khóa nằm ở 15 phút đầu và khả năng chuyển đổi trạng thái. Toàn đội ${my.name} đã xem kỹ băng hình và nắm rõ điểm yếu cần khai thác.`, morale: 2, board: 4, boost: 0.008 }
+          ],
+          [
+            { label: 'Ngoại giao khéo léo', text: `Cả ${my.name} lẫn ${opp.name} đều là những tập thể lớn. Tôi tin trận đấu này sẽ xứng đáng với sự chờ đợi của người hâm mộ.`, morale: 3, board: 3, boost: 0.005 },
+            { label: 'Bơm doping tinh thần', text: `Các cầu thủ của tôi đang đói danh hiệu hơn bao giờ hết. Hôm nay cả đội sẽ chiến đấu với 200% năng lượng!`, morale: 6, board: 1, boost: 0.01 }
+          ],
+          [
+            { label: 'Lạnh lùng kiệm lời', text: `Tôi không thích nói nhiều trước giờ bóng lăn. Mọi thứ sẽ rõ ràng trên bảng tỷ số sau 90 phút.`, morale: 3, board: 2, boost: 0.007 },
+            { label: 'Đổ hết áp lực sang đối thủ', text: `Người phải lo lắng là ${opp.name}, không phải chúng tôi! Với phong độ hiện tại, ${my.name} hoàn toàn ở thế cửa trên.`, morale: 4, board: -1, boost: 0.009 }
+          ]
+        ];
+        const extras = extraPairs[pickIdx % extraPairs.length];
         qObj = {
           question: row[0],
-          answers: row.slice(1).map(a => ({ label: a[0], text: a[1], morale: a[2], board: a[3], boost: a[4] }))
+          answers: row.slice(1).map(a => ({ label: a[0], text: a[1], morale: a[2], board: a[3], boost: a[4] })).concat(extras)
         };
       }
 
@@ -9785,13 +9800,34 @@
     function pickPressAnswer(idx) {
       const ans = (window._pressAnswers || [])[idx];
       if (!ans) return;
+      const myClub = clubById(STATE.userClubId) || { name: 'CLB' };
       STATE.morale = Math.max(30, Math.min(100, (STATE.morale || 80) + (ans.morale || 0)));
       STATE.boardConfidence = Math.max(10, Math.min(100, (STATE.boardConfidence || 80) + (ans.board || 0)));
       STATE._pendingPressBoost = Number(ans.boost || 0);
+      const reactions = [
+        `Cả phòng họp báo đồng loạt gõ phím lia lịa! Phát biểu "${ans.label}" của HLV trưởng ${myClub.name} lập tức leo top xu hướng bóng đá.`,
+        `Các phóng viên vỗ tay thích thú trước cách trả lời đầy bản lĩnh của bạn — người hâm mộ ${myClub.name} đang chia sẻ câu nói này khắp mạng xã hội!`,
+        `Truyền thông quốc tế lập tức trích dẫn câu trả lời "${ans.label}" lên trang nhất: "${ans.text}"`,
+        `Cánh nhà báo xì xào bàn tán — một màn đối đáp cực kỳ khôn ngoan giúp giảm tải áp lực cho các học trò trước giờ ra sân!`
+      ];
+      const rx = reactions[Math.floor(Math.random() * reactions.length)];
       saveGameState(false);
-      closeModal();
       render();
-      toast(`🎙️ Họp báo thành công! Tinh thần ${ans.morale >= 0 ? '+' : ''}${ans.morale}, BLĐ ${ans.board >= 0 ? '+' : ''}${ans.board} (đã tăng tự tin trận kế!).`, 'success');
+      openModal(`
+        <div class="p-6 max-w-md mx-auto text-center space-y-4">
+          <div class="text-4xl">📰</div>
+          <div class="text-[11px] font-black uppercase tracking-wider text-indigo-300">Phản ứng báo giới sau họp báo</div>
+          <div class="p-4 rounded-2xl bg-slate-900 border border-indigo-400/35 text-sm text-slate-200 leading-relaxed">
+            ${rx}
+          </div>
+          <div class="flex justify-center gap-2 text-xs font-black">
+            <span class="px-3 py-1.5 rounded-xl bg-emerald-500/20 text-emerald-300 border border-emerald-400/35">Tinh thần ${ans.morale >= 0 ? '+' : ''}${ans.morale}</span>
+            <span class="px-3 py-1.5 rounded-xl bg-sky-500/20 text-sky-300 border border-sky-400/35">BLĐ ${ans.board >= 0 ? '+' : ''}${ans.board}</span>
+            <span class="px-3 py-1.5 rounded-xl bg-amber-500/20 text-amber-300 border border-amber-400/35">Tự tin +${Math.round((ans.boost||0)*1000)/10}%</span>
+          </div>
+          <button onclick="closeModal();" class="w-full py-2.5 rounded-xl bg-fc-accent text-slate-950 font-black text-sm hover:brightness-110">Vào trận thôi!</button>
+        </div>
+      `);
     }
 
   
