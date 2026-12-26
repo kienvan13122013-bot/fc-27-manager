@@ -7816,6 +7816,7 @@
           managerSalary: Number(STATE.managerSalary || 0),
           ownedLuxuryIds: Array.isArray(STATE.ownedLuxuryIds) ? STATE.ownedLuxuryIds : [],
           pinnedLuxuryIds: Array.isArray(STATE.pinnedLuxuryIds) ? STATE.pinnedLuxuryIds : [],
+          wageDemandCooldowns: (STATE.wageDemandCooldowns && typeof STATE.wageDemandCooldowns === 'object') ? STATE.wageDemandCooldowns : {},
           careerChronicle: Array.isArray(STATE.careerChronicle) ? STATE.careerChronicle : [],
           claimedRefund1500m: !!STATE.claimedRefund1500m,
           signedLegends: Array.isArray(STATE.signedLegends) ? STATE.signedLegends : [],
@@ -7881,6 +7882,7 @@
         }
         if (Array.isArray(data.ownedLuxuryIds)) STATE.ownedLuxuryIds = data.ownedLuxuryIds;
         if (Array.isArray(data.pinnedLuxuryIds)) STATE.pinnedLuxuryIds = data.pinnedLuxuryIds;
+        if (data.wageDemandCooldowns && typeof data.wageDemandCooldowns === 'object') STATE.wageDemandCooldowns = data.wageDemandCooldowns;
         if (Array.isArray(data.careerChronicle)) STATE.careerChronicle = data.careerChronicle;
         if (data.claimedRefund1500m) STATE.claimedRefund1500m = true;
         if (Array.isArray(data.clubBudgets)) {
@@ -9857,13 +9859,23 @@
       const mySquad = STATE.players.filter(p => p.clubId === STATE.userClubId);
       const bench = mySquad.filter(p => !STATE.lineupIds.includes(p.id) && p.ovr >= 75);
       const starters = STATE.lineupIds.map(playerById).filter(Boolean);
-      const star = starters.sort((a,b) => b.ovr - a.ovr)[0] || mySquad[0];
+      const sortedStarters = starters.slice().sort((a,b) => b.ovr - a.ovr);
+      const star = sortedStarters[0] || mySquad[0];
       const benchPick = bench[Math.floor(Math.random() * bench.length)] || star;
-      const capt = starters[Math.min(starters.length - 1, 6)] || star;
+      const capt = sortedStarters[Math.min(sortedStarters.length - 1, 6)] || star;
       if (!star) return null;
+
+      if (!STATE.wageDemandCooldowns || typeof STATE.wageDemandCooldowns !== 'object') STATE.wageDemandCooldowns = {};
+      const absDay = ((STATE.seasonNumber || 1) * 400) + (STATE.dayIndex || 0);
+      const wagePool = sortedStarters.concat(mySquad.slice().sort((a,b) => b.ovr - a.ovr));
+      const wageCandidate = wagePool.find(p => p && (absDay - (STATE.wageDemandCooldowns[p.id] || -9999)) >= 90);
+      const oldWage = wageCandidate ? (wageCandidate.wage || 40) : 0;
+      const raiseAmt = 15;
+      const newWage = oldWage + raiseAmt;
 
       const templates = [
         {
+          _idx: 0,
           icon: '😤', tag: 'Phòng thay đồ • Suất đá chính',
           title: `${benchPick.name} đòi suất đá chính!`,
           body: `Sau buổi tập hôm nay, ${benchPick.name} (OVR ${benchPick.ovr}) bước thẳng vào phòng HLV và bày tỏ sự không hài lòng khi liên tục ngồi dự bị.`,
@@ -9871,13 +9883,7 @@
           B: { label: 'Khẳng định phải tự cạnh tranh', desc: `${benchPick.name} -6 tinh thần, toàn đội +3 kỷ luật`, fx: () => { benchPick.morale = Math.max(40, (benchPick.morale||75)-6); STATE.morale = Math.min(100, STATE.morale+3); } }
         },
         {
-          icon: '💼', tag: 'Phòng thay đồ • Hợp đồng',
-          title: `Người đại diện của ${star.name} đòi tăng lương`,
-          body: `Đại diện của ngôi sao số 1 ${star.name} gửi tối hậu thư đòi tăng +€15K/tuần nếu muốn cậu ấy tiếp tục cống hiến 100%.`,
-          A: { label: 'Chấp nhận tăng +€15K/tuần', desc: `${star.name} +12 tinh thần, +0.3 phong độ`, fx: () => { star.wage = (star.wage||40)+15; star.morale = Math.min(100, (star.morale||80)+12); star.form = Math.min(10, Number(((star.form||7)+0.3).toFixed(1))); } },
-          B: { label: 'Từ chối, ưu tiên quỹ lương CLB', desc: 'BLĐ +4 tín nhiệm, ngôi sao -8 tinh thần', fx: () => { STATE.boardConfidence = Math.min(100, STATE.boardConfidence+4); star.morale = Math.max(45, (star.morale||80)-8); } }
-        },
-        {
+          _idx: 2,
           icon: '©️', tag: 'Phòng thay đồ • Tinh thần',
           title: `Đội trưởng ${capt.name} đứng ra xốc lại tinh thần`,
           body: `Trước lịch thi đấu dày đặc, ${capt.name} chủ động triệu tập cuộc họp kín của toàn đội và muốn HLV phát biểu định hướng.`,
@@ -9885,7 +9891,21 @@
           B: { label: 'Treo thưởng nhẹ €2.0M quỹ CLB', desc: 'Toàn đội +10 tinh thần, BLĐ +2', fx: () => { const c = clubById(STATE.userClubId); if (c && c.budget >= 2) c.budget = Number((c.budget - 2).toFixed(1)); STATE.morale = Math.min(100, STATE.morale+10); STATE.boardConfidence = Math.min(100, STATE.boardConfidence+2); } }
         }
       ];
-      return templates[Math.floor(Math.random() * templates.length)];
+      if (wageCandidate) {
+        templates.push({
+          _idx: 1,
+          icon: '💼', tag: 'Phòng thay đồ • Hợp đồng',
+          title: `Người đại diện của ${wageCandidate.name} đòi tăng lương`,
+          body: `Đại diện của ${wageCandidate.name} gửi tối hậu thư đòi tăng +€${raiseAmt}K/tuần (từ €${oldWage}K → €${newWage}K/tuần) nếu muốn cậu ấy tiếp tục cống hiến 100%. (Cầu thủ sẽ không đòi tăng lại trong 90 ngày tới.)`,
+          A: { label: `Chấp nhận tăng (€${oldWage}K → €${newWage}K/tuần)`, desc: `${wageCandidate.name} +12 tinh thần, +0.3 phong độ`, fx: () => { wageCandidate.wage = newWage; wageCandidate.morale = Math.min(100, (wageCandidate.morale||80)+12); wageCandidate.form = Math.min(10, Number(((wageCandidate.form||7)+0.3).toFixed(1))); STATE.wageDemandCooldowns[wageCandidate.id] = absDay; } },
+          B: { label: 'Từ chối, ưu tiên quỹ lương CLB', desc: 'BLĐ +4 tín nhiệm, cầu thủ -8 tinh thần', fx: () => { STATE.boardConfidence = Math.min(100, STATE.boardConfidence+4); wageCandidate.morale = Math.max(45, (wageCandidate.morale||80)-8); STATE.wageDemandCooldowns[wageCandidate.id] = absDay; } }
+        });
+      }
+      const nonRepeat = templates.filter(t => t._idx !== STATE._lastDramaIdx);
+      const pickPool = nonRepeat.length ? nonRepeat : templates;
+      const chosen = pickPool[Math.floor(Math.random() * pickPool.length)];
+      STATE._lastDramaIdx = chosen._idx;
+      return chosen;
     }
 
     function openLockerDramaModal(forceNew = false) {
@@ -10196,7 +10216,24 @@
         (m, sH) => { const {sq,ab}=ctx(sH); return `💀 <b>${m}'</b> — Đôi chân như đeo chì trong bầu không khí nghẹt thở! <b>${pickMid(sq,ab)}</b> (${ab}) vẫn lao lên tranh chấp đầy máu lửa dù đã dính 1 thẻ vàng.`; },
         (m, sH) => { const {sq,ab}=ctx(sH); return `📺 <b>${m}' — QUYẾT ĐỊNH SINH TỬ!</b> Trọng tài chính ra thẳng màn hình VAR kiểm tra tình huống có thể dẫn tới phạt đền cho ${ab}... Tiếng còi khiến cả sân vỡ òa rồi lại lặng đi!`; },
         (m, sH) => { const {sq,oq,ab,ob}=ctx(sH); return `🤕 <b>${m}'</b> — Pha đối đầu không khoan nhượng khiến <b>${pickDef(sq,ab)}</b> (${ab}) và <b>${pickAtt(oq,ob)}</b> (${ob}) cùng ngã gục xuống sân sau cú va chạm cực mạnh!`; },
-        (m, sH) => { const {ab}=ctx(sH); return `🥁 <b>${m}'</b> — Cả khán đài phía sau cầu môn đồng loạt bật dậy nhảy nhót khiến mặt đất rung chuyển! Bầu không khí đúng chất một trận chung kết lịch sử.`; }
+        (m, sH) => { const {ab}=ctx(sH); return `🥁 <b>${m}'</b> — Cả khán đài phía sau cầu môn đồng loạt bật dậy nhảy nhót khiến mặt đất rung chuyển! Bầu không khí đúng chất một trận chung kết lịch sử.`; },
+        (m, sH) => { const {sq,ab,ob}=ctx(sH); return `🧨 <b>${m}' — PHÁO SÁNG LAO XUỐNG MẶT CỎ!</b> Một quả pháo từ khán đài ${ob} bay thẳng vào gần khu cấm địa ${ab}, buộc trọng tài dừng bóng khẩn cấp để đội ngũ sân dọn dẹp!`; },
+        (m, sH) => { const {ab,ob}=ctx(sH); return `💡 <b>${m}' — SỰ CỐ ÁNH SÁNG!</b> Một giàn đèn cao áp trên sân bất ngờ chập chờn giữa cao trào khiến trận đấu giữa ${ab} và ${ob} càng thêm ma mị, căng thẳng như phim hành động!`; },
+        (m, sH) => { const {sq,oq,ab,ob}=ctx(sH); return `🟨 <b>${m}'</b> — Căng thẳng từ đường biên! <b>${pickAtt(oq,ob)}</b> (${ob}) cố tình cản đường ném biên nhanh của <b>${pickDef(sq,ab)}</b> (${ab}) và lập tức bị rút thẻ vàng cảnh cáo!`; },
+        (m, sH) => { const {sq,ab}=ctx(sH); return `⏳ <b>${m}' — CHIÊU TRÒ CÂU GIỜ!</b> Thủ môn <b>${pickGK(sq,ab)}</b> (${ab}) ôm bóng câu giờ quá lâu khiến trọng tài chạy tới chỉ thẳng vào đồng hồ và giơ thẻ vàng cảnh cáo!`; },
+        (m, sH) => { const {ab,ob}=ctx(sH); return `🌧️ <b>${m}' — THỦY CHIẾN GIỮA MƯA LỚN!</b> Cơn mưa bất chợt đổ ập xuống sân làm bóng trơn như đổ mỡ, các cầu thủ ${ab} và ${ob} liên tục xoạc bóng tóe nước đầy kịch tính!`; },
+        (m, sH) => { const {sq,oq,ab,ob}=ctx(sH); return `🧱 <b>${m}' — CỨU THUA TRÊN VẠCH VÔI!</b> <b>${pickAtt(oq,ob)}</b> (${ob}) dứt điểm qua người thủ môn nhưng <b>${pickDef(sq,ab)}</b> (${ab}) đã kịp lao về đánh đầu phá bóng ngay trên vạch vôi!`; },
+        (m, sH) => { const {sq,ab,ob}=ctx(sH); return `📏 <b>${m}'</b> — Hàng rào ${ob} cố tình nhích lên quá gần điểm đá phạt của <b>${pickMid(sq,ab)}</b> (${ab})! Trọng tài phải xịt lại bọt tự tiêu và bắt đá lại trong tiếng la ó dậy trời.`; },
+        (m, sH) => { const {ab}=ctx(sH); return `🚩 <b>${m}' — BĂNG-RÔN KHIÊU KHÍCH!</b> Một góc khán đài quá khích của ${ab} giăng biểu ngữ đầy công kích khiến trọng tài chính phải tạm hội ý nhanh cùng giám sát trận đấu!`; },
+        (m, sH) => { const {sq,oq,ab,ob}=ctx(sH); return `🛑 <b>${m}' — PHẠM LỖI CHIẾN THUẬT!</b> Trước tình huống phản công 4 đánh 2 cực kỳ nguy hiểm của ${ob}, <b>${pickMid(sq,ab)}</b> (${ab}) buộc phải kéo ngã <b>${pickAtt(oq,ob)}</b> ngay vạch giữa sân để cứu nguy!`; },
+        (m, sH) => { const {sq,oq,ab,ob}=ctx(sH); return `😱 <b>${m}' — KHÔNG THỂ TIN NỔI!</b> Cú sút xa sấm sét của <b>${pickAtt(sq,ab)}</b> (${ab}) đập cột dọc rồi dội trúng lưng thủ môn <b>${pickGK(oq,ob)}</b> (${ob}) lăn chệch khung thành chỉ vài centimet!`; },
+        (m, sH) => { const {sq,oq,ab,ob}=ctx(sH); return `🤬 <b>${m}' — ĐẤU KHẨU NẢY LỬA!</b> <b>${pickDef(sq,ab)}</b> (${ab}) và <b>${pickAtt(oq,ob)}</b> (${ob}) dí trán sát nhau quát tháo sau pha tranh chấp bóng bổng — trọng tài phải chen vào tách hai cái đầu nóng!`; },
+        (m, sH) => { const {sq,oq,ab,ob}=ctx(sH); return `🌀 <b>${m}' — SIÊU PHẨM HỤT TỪ PHẠT GÓC!</b> <b>${pickMid(sq,ab)}</b> (${ab}) vẽ đường cong xoáy thẳng về góc xa buộc <b>${pickGK(oq,ob)}</b> (${ob}) phải bay hết người đấm bóng cứu thua trên xà ngang!`; },
+        (m, sH) => { const {sq,oq,ab,ob}=ctx(sH); return `👟 <b>${m}'</b> — Va chạm ác liệt đến mức chiếc giày của <b>${pickAtt(oq,ob)}</b> (${ob}) văng hẳn ra ngoài đường biên sau cú vào bóng của <b>${pickDef(sq,ab)}</b> (${ab})! Cả sân ồ lên thảng thốt!`; },
+        (m, sH) => { const {ab,ob}=ctx(sH); return `🎧 <b>${m}' — SỰ CỐ TAI NGHE VAR!</b> Trọng tài chính bất ngờ chạy ra sát đường biên mất hơn 2 phút để chỉnh lại bộ đàm kết nối phòng VAR — bầu không khí giữa ${ab} và ${ob} căng như dây đàn!`; },
+        (m, sH) => { const {sq,ab}=ctx(sH); return `🛡️ <b>${m}' — TẤM LÁ CHẮN THÉP!</b> <b>${pickDef(sq,ab)}</b> (${ab}) lấy cả thân mình chắn cú sút như đại bác ở cự ly 8m rồi nằm ôm bụng trên sân — toàn đội vội vàng vẫy gọi đội ngũ y tế!`; },
+        (m, sH) => { const {ab}=ctx(sH); return `✨ <b>${m}' — KHÁN ĐÀI RỰC SÁNG!</b> Đồng hồ bước vào những phút cuối sinh tử, hàng chục nghìn CĐV ${ab} đồng loạt bật đèn flash điện thoại tạo nên biển ánh sáng rực rỡ đi kèm tiếng trống dồn dập!`; },
+        (m, sH) => { const {sq,ab}=ctx(sH); return `😵 <b>${m}' — ĂN MỪNG HỤT!</b> Cú đá nối của <b>${pickAtt(sq,ab)}</b> (${ab}) làm rung chuyển mép ngoài lưới! Một nửa khán đài đã nhảy cẫng lên ăn mừng trước khi trọng tài chỉ tay cho phát bóng lên!`; }
       ];
 
       if (isHighStakes) {
@@ -10204,7 +10241,7 @@
       }
 
       const activePool = isHighStakes
-        ? pool.slice().sort(() => Math.random() - 0.5).slice(0, 6).concat(bigMatchPool.slice().sort(() => Math.random() - 0.5).slice(0, 8))
+        ? pool.slice().sort(() => Math.random() - 0.5).slice(0, 6).concat(bigMatchPool.slice().sort(() => Math.random() - 0.5).slice(0, 10))
         : pool.slice().sort(() => Math.random() - 0.5);
       const count = isHighStakes ? (10 + Math.floor(Math.random() * 5)) : (7 + Math.floor(Math.random() * 4));
       for (let i = 0; i < Math.min(count, activePool.length); i++) {
