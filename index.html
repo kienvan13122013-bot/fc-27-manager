@@ -9713,13 +9713,47 @@
       }
 
       if (!qObj || !qObj.question || !Array.isArray(qObj.answers)) {
+        const P30 = [
+          [`Trước trận gặp ${opp.name} (OVR ${opp.ovr}), ông có tự tin ${my.name} sẽ áp đặt thế trận ngay từ đầu không?`, ['Đương nhiên rồi!', 'Chúng tôi đến đây để làm chủ cuộc chơi.', 4, 2, 0.008], ['Từng bước chắc chắn', 'Chúng tôi sẽ thăm dò và chọn thời điểm bùng nổ.', 2, 3, 0.005], ['Thách thức đối thủ', `${opp.name} nên lo phòng ngự ngay từ phút 1 đi!`, 5, -2, 0.011]],
+          [`Truyền thông cho rằng hàng thủ ${my.name} sẽ gặp khó trước tốc độ của ${opp.name}. Ông nói sao?`, ['Tin tưởng tuyệt đối', 'Các hậu vệ của tôi đang ở trạng thái tốt nhất.', 4, 1, 0.007], ['Điều chỉnh chiến thuật', 'Chúng tôi đã chuẩn bị phương án bọc lót kín kẽ.', 2, 3, 0.006], ['Tấn công bù phòng ngự', 'Cứ ghi nhiều bàn hơn họ là xong thôi!', 5, -1, 0.009]],
+          [`Nếu trận này phải nhờ đến những quyết định VAR nhạy cảm, ông có lo ngại trọng tài không?`, ['Tôn trọng trọng tài', 'Chúng tôi tập trung đá bóng, không đổ lỗi bên ngoài.', 2, 4, 0.004], ['Cảnh báo khéo', 'Hy vọng trọng tài đủ bản lĩnh trước sức ép khán đài.', 3, 0, 0.006], ['Sẵn sàng mọi kịch bản', `Dù có bất lợi gì, ${my.name} vẫn sẽ thắng!`, 4, -2, 0.009]],
+          [`Người hâm mộ đang kỳ vọng rất lớn vào một chiến thắng đậm trước ${opp.name}. Áp lực có đè nặng không?`, ['Áp lực là động lực', `Khoác áo ${my.name} thì trận nào cũng phải ra sân để thắng.`, 4, 3, 0.008], ['Thực tế 3 điểm', 'Thắng 1-0 hay 4-0 đều quý như nhau cả.', 2, 3, 0.005], ['Hứa hẹn bùng nổ', 'Khán giả hãy chuẩn bị sẵn cổ họng để hô vang bàn thắng!', 5, -1, 0.01]],
+          [`Lịch thi đấu dày đặc đang bào mòn thể lực. Ông có xoay tua đội hình trước ${opp.name} không?`, ['Đặt niềm tin chiều sâu', 'Mọi cầu thủ trong đội đều xứng đáng được tin dùng.', 5, 1, 0.006], ['Giữ nguyên khung chính', 'Trận quan trọng thế này cần những người hay nhất.', 2, 3, 0.008], ['Bí mật đến phút chót', 'Đợi bảng đội hình 1 tiếng trước giờ bóng lăn nhé!', 3, 0, 0.005]],
+          [`HLV của ${opp.name} vừa khen ngợi ${my.name} hết lời. Ông nghĩ đó là thật lòng hay đòn tâm lý?`, ['Lịch sự cảm ơn', 'Tôi cũng rất tôn trọng đồng nghiệp bên kia chiến tuyến.', 2, 4, 0.004], ['Không bị phân tâm', 'Lời khen không ghi được bàn thắng trên sân cỏ.', 3, 2, 0.007], ['Phản đòn vui vẻ', 'Cứ khen tiếp đi, nhưng 3 điểm chúng tôi xin phép giữ!', 4, -1, 0.009]],
+          [`Một vài tin đồn chuyển nhượng đang vây quanh các trụ cột ${my.name}. Điều đó có ảnh hưởng tâm lý không?`, ['Bảo vệ học trò', 'Phòng thay đồ của tôi đoàn kết hơn bao giờ hết.', 5, 2, 0.007], ['Tập trung hiện tại', 'Chuyện tương lai để mùa hè nói sau.', 2, 3, 0.005], ['Cảnh báo cứng rắn', 'Ai không toàn tâm thi đấu thì cứ ngồi dự bị!', 1, 3, 0.006]],
+          [`Ông có tính cho các cầu thủ trẻ ra sân thử lửa trước đối thủ tầm cỡ như ${opp.name} không?`, ['Ủng hộ sức trẻ', 'Không thử thì sao biết họ xuất sắc đến mức nào!', 5, 1, 0.006], ['Phối hợp hài hòa', 'Kinh nghiệm của đàn anh sẽ dìu dắt các em.', 3, 3, 0.006], ['Ưu tiên an toàn', 'Trận này không phải lúc để mạo hiểm.', 1, 2, 0.007]],
+          [`Nếu bị ${opp.name} dẫn bàn trước, ${my.name} sẽ phản ứng thế nào?`, ['Giữ cái đầu lạnh', 'Trận đấu dài 90 phút, nóng vội chỉ khiến ta sai lầm.', 3, 3, 0.006], ['Đẩy cao tất tay', 'Chúng tôi sẽ dồn lên ép nghẹt đối thủ đến phút bù giờ!', 5, -1, 0.009], ['Chúng tôi sẽ ghi trước', 'Mục tiêu là không cho họ cơ hội dẫn bàn.', 4, 2, 0.008]],
+          [`Tỷ lệ kiểm soát bóng hay phản công tốc độ sẽ là chìa khóa trước ${opp.name}?`, ['Cầm bóng áp đảo', 'Bóng trong chân ta thì đối thủ không thể ghi bàn.', 3, 2, 0.007], ['Chuyển trạng thái nhanh', 'Chỉ cần 3 đường chuyền là phải có mặt ở khung thành họ.', 4, 1, 0.008], ['Linh hoạt biến hóa', 'Tùy diễn biến trên sân mà chúng tôi đổi nhịp.', 2, 3, 0.006]],
+          [`Tình huống cố định (phạt góc, đá phạt) có được ông rèn kỹ cho trận đấu này?`, ['Rèn cực kỹ', 'Những trận cân tài cân sức thường định đoạt bởi bóng chết!', 3, 3, 0.007], ['Đề cao bóng sống', 'Chúng tôi vẫn ưu tiên phối hợp tấn công đẹp mắt.', 4, 1, 0.006], ['Đòn bí mật', `Cứ chờ xem pha đá phạt đầu tiên của ${my.name}!`, 4, 0, 0.008]],
+          [`Khán đài trận này được dự báo rất nóng và có thể có pháo sáng. Ông muốn nhắn nhủ gì tới CĐV?`, ['Kêu gọi văn minh', 'Hãy cháy hết mình nhưng giữ an toàn cho tất cả.', 3, 4, 0.005], ['Cảm ơn lửa nhiệt', 'Tiếng hò reo của các bạn là cầu thủ thứ 12 của đội!', 5, 2, 0.008], ['Mong trận đấu suôn sẻ', 'Tập trung cổ vũ trên sân là điều tuyệt vời nhất.', 2, 3, 0.004]],
+          [`Đâu là cầu thủ của ${opp.name} mà ông đánh giá nguy hiểm nhất?`, ['Tôn trọng cả tập thể', 'Không riêng cá nhân nào — họ mạnh khi chơi gắn kết.', 2, 3, 0.005], ['Khóa chặt ngòi nổ', 'Chúng tôi đã có phương án kèm sát chủ lực của họ.', 3, 3, 0.007], ['Chẳng ngán ai cả', 'Họ cũng đang đau đầu tìm cách ngăn cản hàng công ta thôi!', 5, -1, 0.01]],
+          [`Ban lãnh đạo ${my.name} đang đặt chỉ tiêu rất cao mùa này. Ông thấy mình đang đi đúng hướng chứ?`, ['Khẳng định tiến độ', 'Mọi con số và phong độ đều chứng minh điều đó.', 3, 4, 0.006], ['Khiêm tốn phấn đấu', 'Mùa giải còn dài, chưa nói trước được điều gì.', 2, 3, 0.005], ['Đòi hỏi thêm niềm tin', 'Chỉ cần giữ vững sự ủng hộ, cúp sẽ về phòng truyền thống!', 4, 1, 0.008]],
+          [`Trong phòng thay đồ trước giờ ra sân, ông thường nói gì với học trò?`, ['Truyền lửa chiến đấu', 'Hãy chơi vì logo trên ngực áo và người hâm mộ!', 5, 2, 0.009], ['Phân tích ngắn gọn', 'Mỗi người nhớ đúng nhiệm vụ của mình, đừng phức tạp hóa.', 2, 3, 0.006], ['Thả lỏng tâm lý', 'Ra sân tận hưởng bóng đá, áp lực cứ để tôi chịu.', 4, 2, 0.007]],
+          [`Thời tiết hôm nay không lý tưởng (sân trơn/gió lớn). Đội nào sẽ gặp bất lợi hơn?`, ['Bình đẳng cho cả hai', 'Ai thích nghi nhanh hơn người đó có lợi thế.', 2, 3, 0.005], ['Lợi thế thể lực', `Cầu thủ ${my.name} đã tập làm quen với điều kiện này.`, 3, 2, 0.007], ['Sút xa nhiều hơn', 'Sân trơn thì sút xa sẽ cực kỳ nguy hiểm đấy!', 4, 1, 0.008]],
+          [`Ông chấm điểm bao nhiêu cho phong độ hiện tại của ${my.name}?`, ['Chưa bao giờ hài lòng', 'Tốt rồi nhưng vẫn có thể tốt hơn nữa!', 3, 3, 0.007], ['Rất tự hào', 'Anh em đang chơi thứ bóng đá đáng tự hào nhất.', 5, 2, 0.008], ['Cần cải thiện', 'Vẫn còn vài chi tiết nhỏ phải sửa ngay hôm nay.', 1, 3, 0.005]],
+          [`Nếu có 1 điều ước trước giờ bóng lăn trận gặp ${opp.name}, ông ước gì?`, ['Không ai chấn thương', 'Sức khỏe của cầu thủ luôn là số 1.', 4, 2, 0.004], ['Bàn thắng sớm', 'Mở tỷ số sớm sẽ giải tỏa toàn bộ áp lực.', 3, 1, 0.008], ['Giữ sạch lưới', 'Hàng thủ vững thì hàng công tự khắc tỏa sáng.', 2, 3, 0.007]],
+          [`Trận này có phải bước ngoặt quyết định tham vọng cả mùa của ${my.name} không?`, ['Rất quan trọng', 'Ai thắng hôm nay sẽ nắm lợi thế tinh thần khổng lồ.', 3, 3, 0.007], ['Mỗi trận là chung kết', 'Không riêng hôm nay, trận nào chúng tôi cũng đá như thế.', 4, 2, 0.008], ['Bình thản đón nhận', 'Bóng đá không chỉ gói gọn trong đúng 90 phút này.', 2, 3, 0.004]],
+          [`Ông đánh giá thế nào về vai trò của người đội trưởng trong những trận cầu căng thẳng?`, ['Điểm tựa tinh thần', 'Cậu ấy là cánh tay nối dài của tôi ngay trên sân cỏ.', 5, 2, 0.008], ['Ai cũng là thủ lĩnh', 'Cả 11 người trên sân đều phải gánh vác trách nhiệm.', 3, 3, 0.006], ['Gương mẫu kỷ luật', 'Bản lĩnh là giữ cái đầu lạnh khi đối thủ khiêu khích.', 2, 4, 0.006]],
+          [`Nhiều chuyên gia dự đoán hai đội sẽ hòa nhau. Ông có chấp nhận 1 điểm hôm nay không?`, ['Không bao giờ!', `${my.name} ra sân chỉ có một mục tiêu: 3 điểm trọn vẹn.`, 4, 2, 0.009], ['Tùy diễn biến', 'Nếu thế trận quá khó khăn, 1 điểm cũng đáng quý.', 1, 2, 0.004], ['Chuyên gia hay đoán sai', 'Hãy chờ sau 90 phút xem ai phải sửa bài dự đoán!', 5, -1, 0.01]],
+          [`Việc đội có nhiều ngôi sao lớn có khiến ông đau đầu khi chọn đá chính?`, ['Cơn đau đầu hạnh phúc', 'Đội bóng mạnh thì phải có cạnh tranh lành mạnh.', 3, 3, 0.007], ['Chính sách công bằng', 'Ai tập luyện tốt nhất tuần này sẽ được ra sân.', 4, 2, 0.006], ['Bí quyết xoay tua', 'Mọi ngôi sao đều hiểu vai trò khi hướng đến danh hiệu.', 3, 3, 0.006]],
+          [`Liệu trận đấu với ${opp.name} có xuất hiện nhiều thẻ phạt không thưa ông?`, ['Yêu cầu chơi đẹp', 'Máu lửa nhưng phải đúng luật, không chơi xấu.', 2, 4, 0.005], ['Không lùi bước', 'Va chạm là một phần tất yếu của bóng đá đỉnh cao.', 4, 0, 0.008], ['Chờ trọng tài công tâm', 'Mong trọng tài kiểm soát trận đấu thật tốt.', 2, 2, 0.005]],
+          [`Khoảng cách OVR giữa ${my.name} và ${opp.name} có khiến trận đấu dễ đoán hơn không?`, ['Con số chỉ tham khảo', 'Trên sân cỏ, tinh thần mới là thứ san lấp mọi chênh lệch.', 4, 3, 0.007], ['Tự tin đẳng cấp', 'Chúng tôi biết mình đang ở đâu và cần làm gì.', 3, 2, 0.007], ['Không bao giờ chủ quan', `Chủ quan trước ${opp.name} sẽ phải trả giá cực đắt.`, 2, 4, 0.006]],
+          [`Ông có theo dõi các buổi tập gần đây của ${opp.name} qua băng hình không?`, ['Phân tích từng milimet', 'Đội ngũ phân tích đã làm việc suốt đêm để mổ xẻ họ.', 3, 4, 0.008], ['Tập trung vào chính mình', `Lo đá tốt lối chơi của ${my.name} trước đã.`, 4, 1, 0.006], ['Bất ngờ là vũ khí', 'Tôi cũng có vài bài tủ chưa từng dùng mùa này!', 4, 0, 0.009]],
+          [`Cả thế giới đang hướng mắt về trận đấu này. Ông có gửi lời thách đấu nào tới ${opp.name} không?`, ['Khiêm tốn và bản lĩnh', 'Hãy cùng nhau cống hiến một trận cầu xứng đáng cho khán giả.', 3, 4, 0.005], ['Tuyên ngôn đanh thép', 'Bước vào thánh địa của chúng tôi không dễ ra về đâu!', 5, -1, 0.01], ['Im lặng để sân cỏ nói', 'Mọi câu trả lời sẽ có trên bảng tỷ số.', 3, 2, 0.008]],
+          [`Thủ môn đội ông có đang đạt phong độ cao nhất trước trận đấu lớn này?`, ['Rất yên tâm', 'Cậu ấy là chốt chặn vững chắc nhất của toàn đội.', 4, 2, 0.007], ['Cả đội cùng phòng ngự', 'Thủ môn ít phải cứu thua mới là kịch bản đẹp nhất.', 3, 3, 0.006], ['Sẵn sàng cả luân lưu', 'Nếu phải đá 11m, chúng tôi cũng đã sẵn sàng!', 3, 2, 0.007]],
+          [`Nếu phải chọn một khoảnh khắc định đoạt trận đấu hôm nay, ông nghĩ đó sẽ là gì?`, ['Bàn thắng phút 90+', 'Sự tập trung đến giây cuối cùng luôn tạo ra phép màu.', 4, 2, 0.008], ['Khoảnh khắc ngôi sao', 'Những cầu thủ lớn luôn biết lên tiếng đúng lúc.', 4, 2, 0.007], ['Kỷ luật chiến thuật', 'Ai mắc ít sai lầm hơn sẽ là kẻ nở nụ cười cuối.', 2, 3, 0.006]],
+          [`Các CĐV đối thủ dự định tạo áp lực âm thanh cực lớn suốt trận. Ông chuẩn bị gì?`, ['Càng ồn càng hưng phấn', 'Cầu thủ lớn luôn thích chơi dưới sức ép nghẹt thở!', 5, 1, 0.009], ['Giữ kết nối bằng tay', 'Khi không nghe được tiếng hét, chúng tôi hiểu nhau bằng ánh mắt.', 3, 3, 0.006], ['Sớm dập tắt khán đài', 'Một bàn thắng sớm sẽ khiến cả sân im lặng ngay.', 4, -1, 0.009]],
+          [`Câu hỏi cuối cùng: ông dự đoán trận ${my.name} vs ${opp.name} sẽ có bao nhiêu bàn thắng?`, ['Mưa bàn thắng', 'Cả hai đều thích tấn công nên khán giả sẽ rất đã mắt!', 4, 1, 0.008], ['Chặt chẽ & căng thẳng', 'Có lẽ chỉ 1 khoảnh khắc khác biệt thôi.', 2, 3, 0.005], ['Không dự đoán, chỉ thắng', `Tỷ số không quan trọng bằng việc ${my.name} giành chiến thắng!`, 5, 2, 0.009]]
+        ];
+        if (!Array.isArray(STATE._usedPressIdxs)) STATE._usedPressIdxs = [];
+        if (STATE._usedPressIdxs.length >= P30.length) STATE._usedPressIdxs = [];
+        const avail = P30.map((_, i) => i).filter(i => !STATE._usedPressIdxs.includes(i));
+        const pickIdx = avail[Math.floor(Math.random() * avail.length)];
+        STATE._usedPressIdxs.push(pickIdx);
+        const row = P30[pickIdx];
         qObj = {
-          question: `Trước trận đại chiến với ${opp.name} (OVR ${opp.ovr}), ông đánh giá cơ hội giành 3 điểm của ${my.name} thế nào và đã có đối sách đặc biệt gì chưa?`,
-          answers: [
-            { label: 'Tự tin khẳng định', text: 'Chúng tôi tôn trọng đối thủ, nhưng khi bước ra sân với đúng lối chơi của mình, chiến thắng thuộc về đội bóng bản lĩnh hơn!', morale: 4, board: 2, boost: 0.008 },
-            { label: 'Thận trọng & thực tế', text: 'Đây sẽ là trận đấu rất khó khăn. Toàn đội phải giữ cự ly đội hình chặt chẽ và chắt chiu từng cơ hội nhỏ nhất.', morale: 2, board: 3, boost: 0.004 },
-            { label: 'Gây áp lực tâm lý', text: `${opp.name} đang run sợ khi phải đối đầu chúng tôi. Hãy chờ xem 90 phút trên sân ai mới là kẻ làm chủ!`, morale: 5, board: -2, boost: 0.011 }
-          ]
+          question: row[0],
+          answers: row.slice(1).map(a => ({ label: a[0], text: a[1], morale: a[2], board: a[3], boost: a[4] }))
         };
       }
 
@@ -10101,20 +10135,53 @@
         (m, sH) => { const {sq,ab}=ctx(sH); return `🤝 <b>${m}'</b> — Tinh thần fair-play tuyệt đẹp! <b>${pickOut(sq,ab)}</b> (${ab}) chủ động đá bóng ra biên khi thấy cầu thủ đối phương nằm sân.` }
       ];
 
-      // Shuffle pool and pick 7-12 unique random events distributed across H1 and H2
-      const shuffled = pool.slice().sort(() => Math.random() - 0.5);
-      const count = 7 + Math.floor(Math.random() * 6);
-      for (let i = 0; i < count; i++) {
+      // Detect High-Stakes / Final / Decisive matches (C1, Cup Finals, Leg 2, Supercup, CWC, Top-4 / Title clashes)
+      const compLow = String(fx.comp || '').toLowerCase();
+      const ctLow = String(fx.compType || '').toLowerCase();
+      const isFinalOrKnockout = /final|chung kết|bán kết|tứ kết|lượt 2|supercup|siêu cúp|community|cwc|playoff/.test(compLow) || ['c1','c2','c3','cwc','fa_final','carabao_final','supercup','community_shield'].includes(ctLow);
+      const hOvr = clubById(fx.home)?.ovr || 75;
+      const aOvr = clubById(fx.away)?.ovr || 75;
+      const isBigRival = Math.abs(hOvr - aOvr) <= 6 && (hOvr >= 82 || aOvr >= 82);
+      const isHighStakes = isFinalOrKnockout || isBigRival || ((STATE.dayIndex || 0) >= 210 && ctLow === 'league');
+
+      const bigMatchPool = [
+        (m, sH) => { const {ab,ob}=ctx(sH); return `🔥 <b>${m}' — CHẢO LỬA TRÊN KHÁN ĐÀI!</b> CĐV quá khích của ${ab} đốt pháo sáng đỏ rực một góc sân! Khói mù dày đặc buộc trọng tài phải tạm dừng trận đấu ít phút.`; },
+        (m, sH) => { const {ab,ob}=ctx(sH); return `🚨 <b>${m}' — CĂNG THẲNG NGOÀI KHÁN ĐÀI!</b> Nhóm CĐV quá khích ${ab} và ${ob} xô xát dữ dội sau hàng rào an ninh, lực lượng cảnh sát phải lập tức can thiệp vãn hồi trật tự.`; },
+        (m, sH) => { const {sq,ab,ob}=ctx(sH); return `🍾 <b>${m}'</b> — Chai nước và vật thể lạ bị ném từ khán đài ${ob} xuống khu vực phạt góc khi <b>${pickMid(sq,ab)}</b> (${ab}) chuẩn bị đá phạt! Trọng tài cảnh cáo sẽ dừng trận nếu tái diễn.`; },
+        (m, sH) => { const {ab}=ctx(sH); return `🏃 <b>${m}' — CĐV TRÀN XUỐNG SÂN!</b> Một khán giả quá khích bất ngờ vượt rào lao thẳng vào giữa sân làm trận đấu gián đoạn — nhân viên an ninh phải vất vả mới áp giải ra ngoài.`; },
+        (m, sH) => { const {sq,oq,ab,ob}=ctx(sH); return `😡 <b>${m}' — XÔ XÁT NẢY LỬA!</b> Sau pha vào bóng rát của <b>${pickDef(sq,ab)}</b> (${ab}) với <b>${pickAtt(oq,ob)}</b> (${ob}), cầu thủ cả hai đội lao vào đẩy nhau hỗn loạn! Trọng tài rút liền 2 thẻ vàng cảnh cáo.`; },
+        (m, sH) => { const {sq,ab}=ctx(sH); return `📺 <b>${m}' — VAR GÂY TRANH CÃI DỮ DỘI!</b> Tổ trọng tài kiểm tra gần 3 phút pha va chạm nhạy cảm trong vòng cấm ${ab}. Cả ban huấn luyện hai bên đều đứng sát đường biên gào thét phản đối!`; },
+        (m, sH) => { const {sq,oq,ab,ob}=ctx(sH); return `💥 <b>${m}' — PHA PHẠM LỖI THÔ BẠO!</b> <b>${pickDef(sq,ab)}</b> (${ab}) kê gầm giày đầy nguy hiểm khiến <b>${pickAtt(oq,ob)}</b> (${ob}) đau đớn lăn lộn trên sân. Áp lực đè nặng lên tiếng còi trọng tài!`; },
+        (m, sH) => { const {ab}=ctx(sH); return `📢 <b>${m}'</b> — Đội trưởng của ${ab} phải chạy tới sát khán đài vẫy tay kêu gọi CĐV nhà giữ bình tĩnh, ngừng ném đồ xuống sân để trận đấu tiếp tục!`; },
+        (m, sH) => { const {sq,ab}=ctx(sH); return `📺 <b>${m}' — CHECK VAR THỨ HAI TRONG TRẬN!</b> Bàn thắng của <b>${pickAtt(sq,ab)}</b> (${ab}) bị soi từng khung hình xem bóng có chạm tay không... Khán đài nín thở tuyệt đối!`; },
+        (m, sH) => { const {sq,ab}=ctx(sH); return `🟨 <b>${m}'</b> — Áp lực trận cầu đinh! <b>${pickDef(sq,ab)}</b> (${ab}) đốn ngã đối thủ từ phía sau trong tiếng la ó chói tai của hơn 60.000 khán giả!`; },
+        (m, sH) => { const {ab,ob}=ctx(sH); return `⚠️ <b>${m}'</b> — Trọng tài bàn phải đứng giữa can ngăn HLV hai đội ${ab} và ${ob} khi cả hai liên tục lời qua tiếng lại ngoài đường biên!`; },
+        (m, sH) => { const {sq,oq,ab,ob}=ctx(sH); return `🧨 <b>${m}'</b> — Một quả pháo khói lại nổ vang sau khung thành <b>${pickGK(oq,ob)}</b> (${ob})! Trọng tài phải nhắc nhở riêng đội ngũ an ninh trước khi cho trận đấu lăn bóng tiếp.`; },
+        (m, sH) => { const {sq,ab}=ctx(sH); return `💀 <b>${m}'</b> — Đôi chân như đeo chì trong bầu không khí nghẹt thở! <b>${pickMid(sq,ab)}</b> (${ab}) vẫn lao lên tranh chấp đầy máu lửa dù đã dính 1 thẻ vàng.`; },
+        (m, sH) => { const {sq,ab}=ctx(sH); return `📺 <b>${m}' — QUYẾT ĐỊNH SINH TỬ!</b> Trọng tài chính ra thẳng màn hình VAR kiểm tra tình huống có thể dẫn tới phạt đền cho ${ab}... Tiếng còi khiến cả sân vỡ òa rồi lại lặng đi!`; },
+        (m, sH) => { const {sq,oq,ab,ob}=ctx(sH); return `🤕 <b>${m}'</b> — Pha đối đầu không khoan nhượng khiến <b>${pickDef(sq,ab)}</b> (${ab}) và <b>${pickAtt(oq,ob)}</b> (${ob}) cùng ngã gục xuống sân sau cú va chạm cực mạnh!`; },
+        (m, sH) => { const {ab}=ctx(sH); return `🥁 <b>${m}'</b> — Cả khán đài phía sau cầu môn đồng loạt bật dậy nhảy nhót khiến mặt đất rung chuyển! Bầu không khí đúng chất một trận chung kết lịch sử.`; }
+      ];
+
+      if (isHighStakes) {
+        items[0] = { m: 0, t: `🔔 <b>0'</b> — <b>[TRẬN CẦU SINH TỬ]</b> Tiếng còi khai cuộc vang lên giữa bầu không khí đặc quánh áp lực! ${h.name} và ${a.name} bước vào cuộc chiến không còn đường lùi!` };
+      }
+
+      const activePool = isHighStakes
+        ? pool.slice().sort(() => Math.random() - 0.5).slice(0, 6).concat(bigMatchPool.slice().sort(() => Math.random() - 0.5).slice(0, 8))
+        : pool.slice().sort(() => Math.random() - 0.5);
+      const count = isHighStakes ? (10 + Math.floor(Math.random() * 5)) : (7 + Math.floor(Math.random() * 4));
+      for (let i = 0; i < Math.min(count, activePool.length); i++) {
         const m = i % 2 === 0 ? randMin(4, 44) : randMin(46, 89);
         const sH = Math.random() < 0.5;
-        items.push({ m, t: shuffled[i](m, sH) });
+        items.push({ m, t: activePool[i](m, sH) });
       }
-      // Rare red card (~18% chance)
-      if (Math.random() < 0.18) {
+      // Red card chance: 14% normal, 42% high-stakes / final!
+      if (Math.random() < (isHighStakes ? 0.42 : 0.14)) {
         const sH = Math.random() < 0.5;
         const m = randMin(28, 87);
         const sq = sH ? hSquad : aSquad, ab = sH ? h.abbr : a.abbr;
-        items.push({ m, t: `🟥 <b>${m}' — THẺ ĐỎ!</b> <b>${pickDef(sq, ab)}</b> (${ab}) phạm lỗi thô bạo ngăn cản cơ hội ghi bàn rõ rệt và bị truất quyền thi đấu!` });
+        items.push({ m, t: `🟥 <b>${m}' — THẺ ĐỎ!</b> <b>${pickDef(sq, ab)}</b> (${ab}) phạm lỗi thô bạo ngăn cản cơ hội ghi bàn rõ rệt và bị truất quyền thi đấu! Trận đấu càng trở nên điên rồ!` });
       }
 
       const htAdd = 1 + Math.floor(Math.random() * 4);
