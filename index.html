@@ -1486,6 +1486,13 @@
       if (savedKey) STATE.geminiApiKey = savedKey;
     } catch (_) {}
 
+    // Dán URL Cloudflare Worker proxy công khai của bạn vào đây (an toàn 100%, không chứa API Key!)
+    // Ví dụ: 'https://fc27-ai.ten-ban.workers.dev'
+    const FC27_GEMINI_PROXY_URL = 'https://falling-dew-ce4d.kienvan13122013.workers.dev';
+    function hasGeminiAI() {
+      return Boolean((FC27_GEMINI_PROXY_URL && FC27_GEMINI_PROXY_URL.trim()) || (STATE.geminiApiKey && STATE.geminiApiKey.trim()));
+    }
+
     function clubById(id) {
       return CLUBS.find(c => c.id === id) || CLUBS[0];
     }
@@ -4434,7 +4441,7 @@
             <div class="w-12 h-12 rounded-full overflow-hidden bg-slate-800 border border-fc-accent/50 shrink-0">${playerPortraitImg(p, club, 'w-full h-full')}</div>
             <div>
               <div class="font-black text-white">${p.name} <span class="text-xs font-semibold text-fc-accent">• OVR ${p.ovr}</span></div>
-              <div class="text-xs text-slate-400">Tinh thần: ${p.morale}% • Phong độ: ${p.form.toFixed(1)} ${STATE.geminiApiKey ? '• ✨ Đang dùng Gemini API' : '• Chế độ đối thoại thông minh'}</div>
+              <div class="text-xs text-slate-400">Tinh thần: ${p.morale}% • Phong độ: ${p.form.toFixed(1)} ${hasGeminiAI() ? '• ✨ Đang dùng Gemini AI' : '• Chế độ đối thoại thông minh'}</div>
             </div>
           </div>
 
@@ -4471,7 +4478,7 @@
       if (msg.includes('cảnh báo') || msg.includes('chững')) p.form = Math.min(9.5, p.form + 0.3);
 
       let reply = '';
-      if (STATE.geminiApiKey) {
+      if (hasGeminiAI()) {
         const promptText = `Bạn đang nhập vai cầu thủ bóng đá ${p.name} (${p.age} tuổi, vị trí ${p.pos}, CLB ${clubById(p.clubId).name}, tinh thần ${p.morale}%, phong độ ${p.form}). Hãy trả lời HLV trưởng bằng tiếng Việt tự nhiên, ngắn gọn 1-3 câu, đúng tính cách cầu thủ chuyên nghiệp: "${msg}"`;
         const out = await callGeminiSmart(STATE.geminiApiKey.trim(), promptText);
         if (out.text) reply = out.text;
@@ -4497,7 +4504,7 @@
     // ARTICLE DETAIL MODAL (40–120 unique comments + user comment + occasional reply)
     function openArticleModal(artId) {
       const _artAuto = STATE.news.find(a => a.id === artId);
-      if (_artAuto && !_artAuto._aiAutoDone && STATE.geminiApiKey) {
+      if (_artAuto && !_artAuto._aiAutoDone && hasGeminiAI()) {
         _artAuto._aiAutoDone = true;
         setTimeout(() => autoGenerateAINewsCommentsSilent(artId), 80);
       }
@@ -4631,7 +4638,7 @@
       art.comments.unshift(newC);
       openArticleModal(artId);
       // If Gemini API key is configured, also generate a smart AI pundit reply!
-      if (STATE.geminiApiKey) {
+      if (hasGeminiAI()) {
         const vp = VERIFIED_PUNDITS[Math.floor(Math.random() * VERIFIED_PUNDITS.length)];
         callGeminiSmart(
           STATE.geminiApiKey,
@@ -4647,7 +4654,7 @@
 
     async function autoGenerateAINewsCommentsSilent(artId) {
       const art = STATE.news.find(a => a.id === artId);
-      if (!art || !STATE.geminiApiKey) return;
+      if (!art || !hasGeminiAI()) return;
       const prompt = `Viết đúng 3 bình luận ngắn gọn, hài hước hoặc chuyên môn (mỗi dòng 1 bình luận, KHÔNG đánh số, tiếng Việt) của người hâm mộ và danh thủ bóng đá dưới bài báo: "${art.title}". Tóm tắt: "${art.summary}".`;
       try {
         const { text } = await callGeminiSmart(STATE.geminiApiKey, prompt);
@@ -4681,7 +4688,7 @@
       if (btn) { btn.disabled = true; btn.textContent = '⏳ Đang viết...'; }
 
       let aiComments = [];
-      if (STATE.geminiApiKey) {
+      if (hasGeminiAI()) {
         const prompt = `Bạn là cộng đồng fan & chuyên gia bóng đá Việt Nam sôi nổi. Hãy viết đúng 3 bình luận ngắn gọn, tự nhiên, hài hước hoặc chuyên môn (mỗi dòng 1 bình luận, KHÔNG đánh số, KHÔNG dùng markdown) phản hồi cho bài báo: "${art.title}". Tóm tắt: "${art.summary}".`;
         const { text } = await callGeminiSmart(STATE.geminiApiKey, prompt);
         if (text) {
@@ -4694,7 +4701,7 @@
           `Cục diện thay đổi từng vòng luôn, đá kiểu này anh em fan bóng đá xem sướng mắt quá.`,
           `Hy vọng ban huấn luyện giữ được sự tỉnh táo ở giai đoạn quyết định này!`
         ];
-        toast(STATE.geminiApiKey ? 'Model AI đang bận/hết lượt — đã dùng bình luận thông minh mặc định.' : 'Chưa có khóa Gemini API — đã dùng bình luận thông minh mặc định.', 'info');
+        toast(hasGeminiAI() ? 'Model AI đang bận/hết lượt — đã dùng bình luận thông minh mặc định.' : 'Chưa có khóa Gemini API — đã dùng bình luận thông minh mặc định.', 'info');
       } else {
         toast('✨ Đã thêm 3 bình luận AI từ Gemini!', 'success');
       }
@@ -4780,6 +4787,24 @@
 
     async function callGeminiSmart(rawKey, promptText) {
       const key = String(rawKey || '').replace(/[\s'"]+/g, '');
+      const proxyUrl = (typeof FC27_GEMINI_PROXY_URL === 'string') ? FC27_GEMINI_PROXY_URL.trim() : '';
+      if (!key && proxyUrl) {
+        try {
+          const res = await fetch(proxyUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ prompt: promptText })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (res.ok) {
+            const text = data?.text || data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+            if (text) return { text, model: data?.model || 'proxy', err: '' };
+          }
+          return { text: '', model: '', err: data?.err || data?.error?.message || `Proxy HTTP ${res.status}` };
+        } catch (e) {
+          return { text: '', model: '', err: e?.message || 'Lỗi kết nối proxy AI' };
+        }
+      }
       if (typeof FC27_FIREBASE_CONFIG !== 'undefined' && key === FC27_FIREBASE_CONFIG.apiKey) {
         return { text: '', model: '', err: 'Bạn đang dán nhầm API Key của Firebase! Hãy tạo Gemini API Key riêng tại aistudio.google.com/apikey' };
       }
@@ -9707,7 +9732,7 @@
       openModal(`<div class="p-6 text-center"><div class="text-3xl mb-2">🎙️</div><div class="font-bold text-white text-sm">Đang chuẩn bị phòng họp báo trước trận gặp ${opp.name}...</div></div>`);
 
       let qObj = null;
-      if (STATE.geminiApiKey && typeof callGeminiSmart === 'function') {
+      if (hasGeminiAI() && typeof callGeminiSmart === 'function') {
         const prompt = `Tạo đúng 1 câu hỏi họp báo bóng đá tiếng Việt ngắn gọn (1-2 câu) mà phóng viên hỏi HLV trưởng của ${my.name} trước trận đấu gặp ${opp.name} (OVR ${opp.ovr}). Không markdown, chỉ trả về JSON duy nhất: {"question":"...","answers":[{"label":"Tự tin","text":"...","morale":4,"board":2,"boost":0.008},{"label":"Khiêm tốn","text":"...","morale":2,"board":3,"boost":0.004},{"label":"Khiêu khích","text":"...","morale":5,"board":-2,"boost":0.01}]}`;
         try {
           const out = await callGeminiSmart(STATE.geminiApiKey.trim(), prompt);
