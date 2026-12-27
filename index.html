@@ -227,6 +227,123 @@
       animation: packCardFlip 0.85s cubic-bezier(0.2, 0.9, 0.25, 1) forwards;
       transform-style: preserve-3d;
     }
+
+    /* ===== TOP 5 LEADERBOARD FRAMES & RGB RAINBOW NAME ===== */
+    @keyframes lbRgbFlow {
+      0% { background-position: 0% 50%; }
+      100% { background-position: 200% 50%; }
+    }
+    @keyframes lbRgbGlow {
+      0%, 100% {
+        box-shadow: 0 0 18px rgba(255, 59, 48, 0.45), 0 0 28px rgba(255, 204, 0, 0.28), inset 0 0 14px rgba(255, 215, 0, 0.14);
+        border-color: #ffcc00;
+      }
+      33% {
+        box-shadow: 0 0 22px rgba(0, 245, 155, 0.48), 0 0 32px rgba(56, 189, 248, 0.35), inset 0 0 16px rgba(0, 245, 155, 0.15);
+        border-color: #00f59b;
+      }
+      66% {
+        box-shadow: 0 0 22px rgba(168, 85, 247, 0.50), 0 0 32px rgba(236, 72, 153, 0.34), inset 0 0 16px rgba(168, 85, 247, 0.16);
+        border-color: #c084fc;
+      }
+    }
+    @keyframes lbSheenSweep {
+      0% { transform: translateX(-140%) skewX(-22deg); }
+      100% { transform: translateX(260%) skewX(-22deg); }
+    }
+    @keyframes lbSilverPulse {
+      0%, 100% {
+        box-shadow: 0 0 12px rgba(226, 232, 240, 0.30), 0 0 20px rgba(56, 189, 248, 0.22);
+        border-color: #e2e8f0;
+      }
+      50% {
+        box-shadow: 0 0 18px rgba(56, 189, 248, 0.48), 0 0 28px rgba(148, 163, 184, 0.30);
+        border-color: #7dd3fc;
+      }
+    }
+    @keyframes lbBronzePulse {
+      0%, 100% {
+        box-shadow: 0 0 10px rgba(251, 146, 60, 0.28), inset 0 0 10px rgba(251, 146, 60, 0.08);
+        border-color: #f59e0b;
+      }
+      50% {
+        box-shadow: 0 0 18px rgba(244, 63, 94, 0.36), 0 0 24px rgba(251, 146, 60, 0.28), inset 0 0 14px rgba(244, 114, 182, 0.10);
+        border-color: #fb923c;
+      }
+    }
+    .lb-frame-5 {
+      background: linear-gradient(135deg, rgba(14, 116, 144, 0.28), rgba(15, 23, 42, 0.92)) !important;
+      border: 1.5px solid rgba(56, 189, 248, 0.72) !important;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.18), inset 0 1px 0 rgba(186, 230, 253, 0.20);
+      border-radius: 18px !important;
+    }
+    .lb-frame-4 {
+      background: linear-gradient(135deg, rgba(6, 95, 70, 0.36), rgba(15, 23, 42, 0.92)) !important;
+      border: 2px solid rgba(0, 245, 155, 0.80) !important;
+      box-shadow: 0 0 12px rgba(0, 245, 155, 0.25), inset 0 0 0 1px rgba(167, 243, 208, 0.20);
+      border-radius: 18px !important;
+    }
+    .lb-frame-3 {
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(135deg, rgba(154, 52, 18, 0.42), rgba(30, 20, 28, 0.94), rgba(180, 83, 9, 0.28)) !important;
+      border: 2px solid #f59e0b !important;
+      animation: lbBronzePulse 2.8s ease-in-out infinite;
+      border-radius: 18px !important;
+    }
+    .lb-frame-3::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      width: 40%;
+      background: linear-gradient(90deg, transparent, rgba(254, 215, 170, 0.22), transparent);
+      animation: lbSheenSweep 4.2s ease-in-out infinite;
+      pointer-events: none;
+    }
+    .lb-frame-2 {
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(135deg, rgba(51, 65, 85, 0.58), rgba(15, 23, 42, 0.95), rgba(14, 165, 233, 0.28)) !important;
+      border: 2px solid #e2e8f0 !important;
+      animation: lbSilverPulse 2.5s ease-in-out infinite;
+      border-radius: 18px !important;
+    }
+    .lb-frame-2::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      width: 45%;
+      background: linear-gradient(90deg, transparent, rgba(224, 242, 254, 0.34), transparent);
+      animation: lbSheenSweep 3.2s ease-in-out infinite;
+      pointer-events: none;
+    }
+    .lb-frame-1 {
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(125deg, rgba(245, 158, 11, 0.26), rgba(15, 23, 42, 0.96), rgba(168, 85, 247, 0.26), rgba(0, 245, 155, 0.18)) !important;
+      border: 2.5px solid #ffcc00 !important;
+      animation: lbRgbGlow 3.2s linear infinite;
+      border-radius: 18px !important;
+    }
+    .lb-frame-1::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      width: 50%;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+      animation: lbSheenSweep 2.4s linear infinite;
+      pointer-events: none;
+    }
+    .lb-name-rgb {
+      background: linear-gradient(90deg, #ff3b30, #ff9500, #ffcc00, #34c759, #00e5ff, #3b82f6, #a855f7, #ff2d55, #ff3b30);
+      background-size: 200% auto;
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent !important;
+      animation: lbRgbFlow 2.6s linear infinite;
+      display: inline-block;
+      font-weight: 900;
+    }
   </style>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
@@ -1489,6 +1606,40 @@
     // Dán URL Cloudflare Worker proxy công khai của bạn vào đây (an toàn 100%, không chứa API Key!)
     // Ví dụ: 'https://fc27-ai.ten-ban.workers.dev'
     const FC27_GEMINI_PROXY_URL = 'https://falling-dew-ce4d.kienvan13122013.workers.dev';
+    // ===== RED CARD SUSPENSION SYSTEM =====
+    function getSuspensionLeft(pid) {
+      if (!STATE.suspensions || typeof STATE.suspensions !== 'object') return 0;
+      return Math.max(0, Number(STATE.suspensions[pid] || 0));
+    }
+    function isPlayerSuspended(pid) { return getSuspensionLeft(pid) > 0; }
+    function suspendPlayer(pid, matches = 1) {
+      if (!pid) return;
+      if (!STATE.suspensions || typeof STATE.suspensions !== 'object') STATE.suspensions = {};
+      STATE.suspensions[pid] = Math.max(getSuspensionLeft(pid), matches);
+    }
+    function ensureUserLineupEligible() {
+      if (!Array.isArray(STATE.lineupIds)) return;
+      const myClub = STATE.players.filter(p => p.clubId === STATE.userClubId);
+      const changed = [];
+      for (let i = 0; i < STATE.lineupIds.length; i++) {
+        const pid = STATE.lineupIds[i];
+        const p = playerById(pid);
+        if (!p || isPlayerSuspended(pid)) {
+          const rep = myClub
+            .filter(c => !STATE.lineupIds.includes(c.id) && !c.injury && !isPlayerSuspended(c.id))
+            .sort((a, b) => ((b.pos === (p ? p.pos : '')) ? 15 : 0) + b.ovr - (((a.pos === (p ? p.pos : '')) ? 15 : 0) + a.ovr))[0]
+            || myClub.find(c => !STATE.lineupIds.includes(c.id) && !isPlayerSuspended(c.id));
+          if (rep) {
+            STATE.lineupIds[i] = rep.id;
+            if (p) changed.push(`${p.name} (treo giò) → ${rep.name}`);
+          }
+        }
+      }
+      if (changed.length) {
+        toast(`🟥 Tự động thay cầu thủ bị treo giò: ${changed.join(', ')}`, 'warn');
+      }
+    }
+
     function hasGeminiAI() {
       return Boolean((FC27_GEMINI_PROXY_URL && FC27_GEMINI_PROXY_URL.trim()) || (STATE.geminiApiKey && STATE.geminiApiKey.trim()));
     }
@@ -1974,7 +2125,7 @@
     }
 
     function autoPickLineup(clubId) {
-      const squad = STATE.players.filter(p => p.clubId === clubId && !p.injury);
+      const squad = STATE.players.filter(p => p.clubId === clubId && !p.injury && !isPlayerSuspended(p.id));
       const slots = FORMATIONS[STATE.formation];
       const used = new Set();
       const chosen = [];
@@ -1996,7 +2147,7 @@
       else if (['CB','LB','RB'].includes(role) && ['CB','LB','RB'].includes(p.pos)) bonus = 7;
       else if (['CM','CDM','CAM'].includes(role) && ['CM','CDM','CAM'].includes(p.pos)) bonus = 8;
       else if (['LW','RW','ST'].includes(role) && ['LW','RW','ST'].includes(p.pos)) bonus = 8;
-      return p.ovr + bonus + (p.stamina * 0.05) - (p.injury ? 50 : 0);
+      return p.ovr + bonus + (p.stamina * 0.05) - (p.injury ? 50 : 0) - (isPlayerSuspended(p.id) ? 50 : 0);
     }
 
     function initStandings() {
@@ -2703,6 +2854,27 @@
       const won = uGoals > oGoals || (uGoals === oGoals && penData && ((isUserHome && penData.penH > penData.penA) || (!isUserHome && penData.penA > penData.penH)));
       const draw = uGoals === oGoals && !penData;
 
+      // Decrement previously issued red-card suspensions for both clubs (skip new red cards from this match!)
+      if (STATE.suspensions && typeof STATE.suspensions === 'object') {
+        const _newReds = new Set(Array.isArray(fixture._newRedIds) ? fixture._newRedIds : []);
+        Object.keys(STATE.suspensions).forEach(pidStr => {
+          const pid = Number(pidStr);
+          if (_newReds.has(pid)) return;
+          const sp = playerById(pid);
+          if (!sp) { delete STATE.suspensions[pidStr]; return; }
+          if (sp.clubId === fixture.home || sp.clubId === fixture.away) {
+            const left = Number(STATE.suspensions[pidStr] || 0) - 1;
+            if (left <= 0) {
+              delete STATE.suspensions[pidStr];
+              if (sp.clubId === STATE.userClubId) {
+                toast(`✅ ${sp.name} đã hết án treo giò và sẵn sàng trở lại!`, 'success');
+              }
+            } else {
+              STATE.suspensions[pidStr] = left;
+            }
+          }
+        });
+      }
       STATE.totalMatches++;
       if (Math.random() < 0.22 && !STATE._pendingDrama) {
         STATE._pendingDrama = buildLockerDramaEvent();
@@ -3510,13 +3682,14 @@
     function instantSimMatch() {
       const fx = getNextMatch();
       if (!fx) { toast('Không còn trận đấu nào!', 'warn'); return; }
+      ensureUserLineupEligible();
       const hS = getTeamStrength(fx.home);
       const aS = getTeamStrength(fx.away);
       // Harder Competitive Difficulty: Tougher AI opponents & realistic home advantage
       const hUser = fx.home === STATE.userClubId;
       const aUser = fx.away === STATE.userClubId;
-      const hDiff = hUser ? -0.15 : (aUser ? 0.60 : 0.15);
-      const aDiff = aUser ? -0.45 : (hUser ? 0.45 : -0.05);
+      const hDiff = hUser ? -0.35 : (aUser ? 0.80 : 0.15);
+      const aDiff = aUser ? -0.65 : (hUser ? 0.65 : -0.05);
       const hg = Math.max(0, Math.round(Math.random() * 2.6 + (hS.att - aS.def) * 0.105 + hDiff));
       const ag = Math.max(0, Math.round(Math.random() * 2.6 + (aS.att - hS.def) * 0.105 + aDiff));
 
@@ -3682,7 +3855,7 @@
       if (!side) { el.innerHTML = '<div class="text-xs text-slate-400">Trận đấu không có đội của bạn.</div>'; return; }
       const onIds = side === 'home' ? lm.homeIds : lm.awayIds;
       const dots = side === 'home' ? lm.homeDots : lm.awayDots;
-      const bench = STATE.players.filter(p => p.clubId === STATE.userClubId && !onIds.includes(p.id) && !p.injury);
+      const bench = STATE.players.filter(p => p.clubId === STATE.userClubId && !onIds.includes(p.id) && !p.injury && !isPlayerSuspended(p.id));
       const left = Math.max(0, 5 - lm.subsUsed);
       el.innerHTML = `
         <div class="flex items-center justify-between mb-2">
@@ -3746,6 +3919,7 @@
     function startLiveMatch() {
       const fx = getNextMatch();
       if (!fx) { toast('Không còn trận đấu nào!', 'warn'); return; }
+      ensureUserLineupEligible();
       AudioFX.whistle();
       const h = clubById(fx.home), a = clubById(fx.away);
 
@@ -3923,7 +4097,7 @@
         const spType = spRoll < 0.14 ? 'pen' : spRoll < 0.28 ? 'fk' : spRoll < 0.42 ? 'ck' : '';
         const spTag = spType === 'pen' ? ' (Phạt đền 11m)' : spType === 'fk' ? ' (Đá phạt trực tiếp)' : spType === 'ck' ? ' (Từ quả phạt góc)' : '';
         const scorer = pickScorerFromList(hActive, isUserHome ? spType : '');
-        const goalProb = spType === 'pen' ? 0.78 : 0.34;
+        const goalProb = spType === 'pen' ? (isUserHome ? 0.74 : 0.81) : (isUserHome ? 0.31 : 0.37);
         if (Math.random() < goalProb) {
           lm.hg++;
           if (scorer) {
@@ -3945,7 +4119,7 @@
         const spType = spRoll < 0.14 ? 'pen' : spRoll < 0.28 ? 'fk' : spRoll < 0.42 ? 'ck' : '';
         const spTag = spType === 'pen' ? ' (Phạt đền 11m)' : spType === 'fk' ? ' (Đá phạt)' : spType === 'ck' ? ' (Phạt góc)' : '';
         const scorer = pickScorerFromList(aActive, isUserAway ? spType : '');
-        const goalProb = spType === 'pen' ? 0.76 : 0.32;
+        const goalProb = spType === 'pen' ? (isUserAway ? 0.72 : 0.80) : (isUserAway ? 0.29 : 0.36);
         if (Math.random() < goalProb) {
           lm.ag++;
           if (scorer) {
@@ -3974,7 +4148,11 @@
             if (directRed || dots[idx].yellow >= 1) {
               dots[idx].red = true;
               if (isHomeFoul) lm.redsH++; else lm.redsA++;
-              lm.events.unshift(`🟥 ${lm.minute}' — THẺ ĐỎ! <b>${p.name}</b> (${clubById(isHomeFoul ? lm.fx.home : lm.fx.away).abbr}) bị truất quyền thi đấu!`);
+              if (!Array.isArray(lm._newRedIds)) lm._newRedIds = [];
+              lm._newRedIds.push(p.id);
+              suspendPlayer(p.id, 1);
+              lm.fx._newRedIds = lm._newRedIds;
+              lm.events.unshift(`🟥 ${lm.minute}' — THẺ ĐỎ! <b>${p.name}</b> (${clubById(isHomeFoul ? lm.fx.home : lm.fx.away).abbr}) bị truất quyền thi đấu và <b>treo giò trận tới</b>!`);
             } else {
               dots[idx].yellow = 1;
               if (isHomeFoul) lm.yellowsH++; else lm.yellowsA++;
@@ -4129,7 +4307,8 @@
       const club = clubById(p.clubId);
       const tier = p.ovr >= 89 ? 'tier-icon' : p.ovr >= 80 ? 'tier-gold' : p.ovr >= 70 ? 'tier-silver' : 'tier-bronze';
       const clickAttr = extraClick ? extraClick : `onclick="openPlayerModal(${p.id})"`;
-      const isInj = p.injury ? `<div class="absolute top-1 right-1 z-20 px-1 py-0.5 rounded bg-rose-600 text-white text-[9px] font-black">🚑${p.injury.daysLeft}d</div>` : '';
+      const _sLeft = getSuspensionLeft(p.id);
+      const isInj = p.injury ? `<div class="absolute top-1 right-1 z-20 px-1 py-0.5 rounded bg-rose-600 text-white text-[9px] font-black">🚑${p.injury.daysLeft}d</div>` : (_sLeft > 0 ? `<div class="absolute top-1 right-1 z-20 px-1 py-0.5 rounded bg-red-600 border border-red-300 text-white text-[9px] font-black">🟥${_sLeft}tr</div>` : '');
       return `
         <div class="fc-card ${tier} ${size}" ${clickAttr}>
           ${isInj}
@@ -4194,7 +4373,7 @@
           <div class="relative flex items-center justify-center">
             ${isCaptain ? `<span class="absolute -left-2.5 top-0 z-10 w-5 h-5 rounded-full bg-amber-400 text-slate-950 font-black text-[10px] flex items-center justify-center shadow">C</span>` : ''}
             <span class="absolute -right-2.5 top-0 z-10 min-w-[20px] h-5 px-1 rounded-full bg-[#1b2430]/95 border border-white/15 text-white font-bold text-[10px] flex items-center justify-center shadow">${jerseyNum}</span>
-            ${p.injury ? `<span class="absolute -right-2 bottom-0 z-10 w-4 h-4 rounded-full bg-rose-600 text-white text-[9px] flex items-center justify-center shadow" title="${p.injury.name}">🚑</span>` : ''}
+            ${p.injury ? `<span class="absolute -right-2 bottom-0 z-10 w-4 h-4 rounded-full bg-rose-600 text-white text-[9px] flex items-center justify-center shadow" title="${p.injury.name}">🚑</span>` : (isPlayerSuspended(p.id) ? `<span class="absolute -right-2 bottom-0 z-10 w-4 h-4 rounded-full bg-red-600 text-white text-[9px] flex items-center justify-center shadow" title="Treo giò ${getSuspensionLeft(p.id)} trận">🟥</span>` : '')}
             <div class="face-ring">
               <img data-pname="${safeName}" src="${src}" alt="${safeName}" loading="lazy" onerror="this.onerror=null;this.src='${fb}'" />
             </div>
@@ -4256,7 +4435,7 @@
               <div class="flex flex-wrap items-center gap-2 mb-1">
                 <h2 class="text-2xl font-black text-white">${p.name}</h2>
                 <span class="px-2 py-0.5 rounded-md bg-fc-accent/20 text-fc-accent font-bold text-xs">${p.pos}</span>
-                ${p.injury ? `<span class="px-2 py-0.5 rounded-md bg-rose-500/20 text-rose-300 border border-rose-500/40 font-bold text-xs">🚑 ${p.injury.name} (${p.injury.daysLeft} ngày)</span>` : `<span class="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 font-bold text-xs">Khỏe mạnh</span>`}
+                ${p.injury ? `<span class="px-2 py-0.5 rounded-md bg-rose-500/20 text-rose-300 border border-rose-500/40 font-bold text-xs">🚑 ${p.injury.name} (${p.injury.daysLeft} ngày)</span>` : (isPlayerSuspended(p.id) ? `<span class="px-2 py-0.5 rounded-md bg-red-500/25 text-red-200 border border-red-400/50 font-bold text-xs">🟥 Treo giò (${getSuspensionLeft(p.id)} trận)</span>` : `<span class="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 font-bold text-xs">Khỏe mạnh</span>`)}
               </div>
               <div class="flex items-center gap-2 text-sm text-slate-300 mb-4">
                 ${clubLogoImg(club, 'w-5 h-5')}
@@ -5608,6 +5787,7 @@
       const p = playerById(pid);
       if (STATE.selectedSwapSlot !== null) {
         if (p.injury) { toast(`${p.name} đang chấn thương, chưa thể ra sân!`, 'error'); return; }
+        if (isPlayerSuspended(p.id)) { toast(`🟥 ${p.name} đang bị treo giò (${getSuspensionLeft(p.id)} trận), chưa thể ra sân!`, 'error'); return; }
         STATE.lineupIds[STATE.selectedSwapSlot] = pid;
         STATE.selectedSwapSlot = null;
         AudioFX.ui();
@@ -7897,14 +8077,17 @@
             ${filtered.map(m => {
               const rank = _lbCache.indexOf(m) + 1;
               const club = clubById(m.clubId) || CLUBS[0];
-              const medal = rank === 1 ? '🥇' : (rank === 2 ? '🥈' : (rank === 3 ? '🥉' : `#${rank}`));
+              const medal = rank === 1 ? '👑' : (rank === 2 ? '🥈' : (rank === 3 ? '🥉' : `#${rank}`));
+              const frameCls = rank <= 5 ? `lb-frame-${rank}` : (m.isMe ? 'bg-emerald-950/55 border-fc-lime/70 shadow-md' : 'bg-[#13222d] hover:bg-[#192c3a] border-white/10');
+              const nameSpan = rank === 1 ? `<span class="lb-name-rgb">${m.username}</span>` : `<span>${m.username}</span>`;
+              const topTag = rank <= 5 ? `<span class="text-[9px] px-1.5 py-0.5 rounded font-black ml-1 ${rank===1 ? 'bg-amber-400/25 text-amber-200 border border-amber-300/60' : rank===2 ? 'bg-sky-400/20 text-sky-200 border border-sky-300/40' : rank===3 ? 'bg-orange-400/20 text-orange-200 border border-orange-300/40' : rank===4 ? 'bg-emerald-400/20 text-emerald-200 border border-emerald-300/40' : 'bg-cyan-400/20 text-cyan-200 border border-cyan-300/40'}">TOP ${rank}</span>` : '';
               return `
-                <button onclick="openManagerProfileModal('${m.username.replace(/'/g, "\'")}')" class="w-full flex items-center justify-between gap-3 p-3 rounded-2xl border transition text-left ${m.isMe ? 'bg-emerald-950/55 border-fc-lime/70 shadow-md' : 'bg-[#13222d] hover:bg-[#192c3a] border-white/10'}">
-                  <div class="flex items-center gap-3 min-w-0">
-                    <div class="w-10 text-center font-black ${rank <= 3 ? 'text-lg' : 'text-xs text-slate-400'} shrink-0">${medal}</div>
+                <button onclick="openManagerProfileModal('${m.username.replace(/'/g, "\'")}')" class="w-full flex items-center justify-between gap-3 p-3 rounded-2xl border transition text-left ${frameCls}">
+                  <div class="flex items-center gap-3 min-w-0 relative z-10">
+                    <div class="w-10 text-center font-black ${rank <= 3 ? 'text-xl' : rank <= 5 ? 'text-sm text-cyan-200' : 'text-xs text-slate-400'} shrink-0">${medal}</div>
                     ${clubLogoImg(club, 'w-8 h-8')}
                     <div class="min-w-0">
-                      <div class="font-black text-sm ${m.isMe ? 'text-fc-lime' : 'text-white'} truncate">${m.username} ${m.isMe ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-fc-lime/20 text-fc-lime ml-1">BẠN</span>' : (m.isCloud ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 ml-1">ONLINE</span>' : '')} ${m.luxuryBadge ? `<span class="text-[9px] px-1.5 py-0.5 rounded bg-amber-400/15 border border-amber-400/35 text-amber-200 ml-1">${m.luxuryBadge}</span>` : ''}</div>
+                      <div class="font-black text-sm ${m.isMe ? 'text-fc-lime' : 'text-white'} truncate">${nameSpan}${topTag} ${m.isMe ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-fc-lime/20 text-fc-lime ml-1">BẠN</span>' : (m.isCloud ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 ml-1">ONLINE</span>' : '')} ${m.luxuryBadge ? `<span class="text-[9px] px-1.5 py-0.5 rounded bg-amber-400/15 border border-amber-400/35 text-amber-200 ml-1">${m.luxuryBadge}</span>` : ''}</div>
                       <div class="text-[11px] text-slate-400 truncate">${club.name} • ${(m.trophies || []).reduce((s,t)=>s+getTrophyCount(t),0)} danh hiệu${m.topLuxuryName ? ` • 💎 ${m.topLuxuryName}` : ''}</div>
                     </div>
                   </div>
@@ -7977,6 +8160,7 @@
           ownedLuxuryIds: Array.isArray(STATE.ownedLuxuryIds) ? STATE.ownedLuxuryIds : [],
           pinnedLuxuryIds: Array.isArray(STATE.pinnedLuxuryIds) ? STATE.pinnedLuxuryIds : [],
           wageDemandCooldowns: (STATE.wageDemandCooldowns && typeof STATE.wageDemandCooldowns === 'object') ? STATE.wageDemandCooldowns : {},
+          suspensions: (STATE.suspensions && typeof STATE.suspensions === 'object') ? STATE.suspensions : {},
           careerChronicle: Array.isArray(STATE.careerChronicle) ? STATE.careerChronicle : [],
           claimedRefund1500m: !!STATE.claimedRefund1500m,
           signedLegends: Array.isArray(STATE.signedLegends) ? STATE.signedLegends : [],
@@ -8043,6 +8227,7 @@
         if (Array.isArray(data.ownedLuxuryIds)) STATE.ownedLuxuryIds = data.ownedLuxuryIds;
         if (Array.isArray(data.pinnedLuxuryIds)) STATE.pinnedLuxuryIds = data.pinnedLuxuryIds;
         if (data.wageDemandCooldowns && typeof data.wageDemandCooldowns === 'object') STATE.wageDemandCooldowns = data.wageDemandCooldowns;
+        if (data.suspensions && typeof data.suspensions === 'object') STATE.suspensions = data.suspensions;
         if (Array.isArray(data.careerChronicle)) STATE.careerChronicle = data.careerChronicle;
         if (data.claimedRefund1500m) STATE.claimedRefund1500m = true;
         if (Array.isArray(data.clubBudgets)) {
@@ -10669,7 +10854,16 @@
         const sH = Math.random() < 0.5;
         const m = randMin(28, 87);
         const sq = sH ? hSquad : aSquad, ab = sH ? h.abbr : a.abbr;
-        items.push({ m, t: `🟥 <b>${m}' — THẺ ĐỎ!</b> <b>${pickDef(sq, ab)}</b> (${ab}) phạm lỗi thô bạo ngăn cản cơ hội ghi bàn rõ rệt và bị truất quyền thi đấu! Trận đấu càng trở nên điên rồ!` });
+        const defPool = sq.filter(p => p && ['CB','LB','RB','CDM'].includes(p.pos));
+        const redCandPool = defPool.length ? defPool : sq.filter(p => p && p.pos !== 'GK');
+        const redPlayer = redCandPool.length ? rpick(redCandPool) : null;
+        if (redPlayer && fx && !fx._suspDone) { fx._suspDone = true;
+          suspendPlayer(redPlayer.id, 1);
+          if (!Array.isArray(fx._newRedIds)) fx._newRedIds = [];
+          fx._newRedIds.push(redPlayer.id);
+        }
+        const redName = redPlayer ? redPlayer.name : pickDef(sq, ab);
+        items.push({ m, t: `🟥 <b>${m}' — THẺ ĐỎ!</b> <b>${redName}</b> (${ab}) phạm lỗi thô bạo ngăn cản cơ hội ghi bàn rõ rệt, bị truất quyền thi đấu và <b>treo giò trận tới</b>!` });
       }
 
       const htAdd = 1 + Math.floor(Math.random() * 4);
