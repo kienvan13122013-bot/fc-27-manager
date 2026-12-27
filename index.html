@@ -2304,6 +2304,41 @@
         });
       }
 
+      // Inject history- & previous-match-aware emotional comments for default offline AI
+      const _hCtx = (typeof buildClubHistoryContext === 'function') ? buildClubHistoryContext(article) : { offlineLines: [] };
+      (_hCtx.offlineLines || []).forEach((line, idx) => {
+        if (usedTexts.has(line)) return;
+        usedTexts.add(line);
+        const vp = VERIFIED_PUNDITS[(article.seed + idx * 2) % VERIFIED_PUNDITS.length];
+        if (idx < 2 && !usedNames.has(vp[0])) {
+          usedNames.add(vp[0]);
+          list.unshift({
+            id: `${article.id}_hx_v_${idx}`,
+            author: vp[0],
+            role: vp[1],
+            verified: true,
+            time: `${1 + idx * 2} phút trước`,
+            likes: 420 + Math.floor(rand() * 1900),
+            text: line,
+            replies: []
+          });
+        } else {
+          const fn = `${VN_SURNAMES[Math.floor(rand()*VN_SURNAMES.length)]} ${VN_MIDDLES[Math.floor(rand()*VN_MIDDLES.length)]} ${VN_GIVEN[Math.floor(rand()*VN_GIVEN.length)]}`;
+          if (!usedNames.has(fn)) {
+            usedNames.add(fn);
+            list.splice(Math.min(3, list.length), 0, {
+              id: `${article.id}_hx_f_${idx}`,
+              author: fn,
+              verified: false,
+              time: `${2 + idx * 3} phút trước`,
+              likes: 65 + Math.floor(rand() * 340),
+              text: line,
+              replies: []
+            });
+          }
+        }
+      });
+
       // Generate remaining unique fan comments with zero duplicate names & zero duplicate texts
       let guard = 0;
       while (list.length < count && guard < 1200) {
@@ -2336,6 +2371,83 @@
         });
       }
       return list;
+    }
+
+    function buildClubHistoryContext(art) {
+      const club = clubById(STATE.userClubId) || { name: 'CLB' };
+      const trophies = Array.isArray(STATE.trophies) ? STATE.trophies : [];
+      const countOf = (t) => (typeof getTrophyCount === 'function' ? getTrophyCount(t) : (t.count || (Array.isArray(t.years) ? t.years.length : 1)));
+      const totalTrophies = trophies.reduce((s, t) => s + countOf(t), 0);
+      const uclCount = trophies.filter(t => /champions league|\bc1\b|\bucl\b/i.test(String(t.name || t.title || ''))).reduce((s, t) => s + countOf(t), 0);
+      const leagueCount = trophies.filter(t => /premier|la liga|serie a|bundesliga|ligue 1|vđqg|league/i.test(String(t.name || t.title || '')) && !/champions league|europa|conference/i.test(String(t.name || t.title || ''))).reduce((s, t) => s + countOf(t), 0);
+      const streak = STATE.winStreak || 0;
+      const recentChron = Array.isArray(STATE.careerChronicle) ? STATE.careerChronicle.slice(-3) : [];
+      const recentNews = (Array.isArray(STATE.news) ? STATE.news : [])
+        .filter(n => n && n.id !== (art && art.id) && n.title)
+        .slice(0, 4)
+        .map(n => n.title);
+
+      const textBlob = `${art?.title || ''} ${art?.summary || ''} ${art?.tag || ''}`.toLowerCase();
+      const isUCL = /champions league|\bc1\b|\bucl\b/i.test(textBlob);
+      const isEliminated = /bị loại|chia tay|dừng bước|ngậm ngùi|khép lại|chấm dứt|rớt hạng|thua chung kết/i.test(textBlob);
+      const isLoss = /\bthua\b|thất bại|gục ngã|sảy chân|bẽ bàng|trắng tay|mất điểm/i.test(textBlob);
+      const isTrophyWin = /vô địch|đăng quang|nâng cúp|lên ngôi|ăn ba|ăn tư|thống trị/i.test(textBlob);
+      const isWin = /chiến thắng|hủy diệt|ngược dòng|vùi dập|giành trọn|đánh bại|thắng/i.test(textBlob);
+
+      const promptParts = [
+        `CLB của người chơi: ${club.name} (Mùa ${STATE.season || ''}, tổng ${totalTrophies} danh hiệu, trong đó ${uclCount} C1/UCL, ${leagueCount} VĐQG).`
+      ];
+      if (streak >= 3) promptParts.push(`Đang có chuỗi ${streak} trận thắng liên tiếp.`);
+      if (recentChron.length) {
+        promptParts.push(`Lịch sử mùa gần đây: ${recentChron.map(c => `${c.season}: ${c.club || club.name} (${c.trophies || 0} cúp)`).join('; ')}.`);
+      }
+      if (recentNews.length) {
+        promptParts.push(`Các tin/trận gần nhất: ${recentNews.map(t => `"${t}"`).join(' | ')}.`);
+      }
+      const promptContext = promptParts.join(' ');
+
+      const offlineLines = [];
+      if (isUCL && isEliminated && uclCount >= 2) {
+        offlineLines.push(
+          `Không thể tin nổi! ${club.name} đã vô địch C1 tới ${uclCount} lần mà mùa này lại bị loại đau đớn đến thế... Cả châu Âu đang sốc nặng!`,
+          `Đúng là bóng đá không nói trước được gì! Nhìn phòng truyền thống với ${uclCount} chiếc cúp C1 đồ sộ vậy mà năm nay phải chia tay sớm thế này thật quá bất ngờ.`,
+          `Cái cảm giác hụt hẫng không diễn tả được... Chuỗi thống trị C1 của ${club.name} cuối cùng cũng có ngày khép lại sao? Mùa sau phải trở lại mạnh hơn gấp bội!`
+        );
+      } else if (isUCL && isEliminated) {
+        offlineLines.push(
+          `Quá tiếc cho ${club.name}! Dừng bước ở C1 theo cách này chắc chắn khiến HLV và các fan trằn trọc cả đêm.`,
+          `Đấu trường C1 lúc nào cũng khắc nghiệt, chỉ cần một tích tắc mất tập trung là trả giá ngay!`
+        );
+      } else if (isLoss && (uclCount >= 3 || totalTrophies >= 5)) {
+        offlineLines.push(
+          `Thật sự bất ngờ! Một ông lớn đã sở hữu ${totalTrophies} danh hiệu như ${club.name} mà lại sảy chân thế này, các đối thủ chắc đang mở tiệc ăn mừng rồi.`,
+          `Không quen nhìn ${club.name} trắng tay kiểu này chút nào... Từng quen cảm giác nâng cúp suốt mà nay thua một trận cũng thấy sốc ngang!`
+        );
+      } else if (isTrophyWin && isUCL && uclCount >= 2) {
+        offlineLines.push(
+          `Quá điên rồ! Thêm một đỉnh cao nữa cho ${club.name} — giờ bộ sưu tập C1 đã chạm mốc ${uclCount} danh hiệu rồi, đúng là đế chế không thể ngăn cản!`,
+          `Cả châu Âu lại phải ngả mũ trước ${club.name}! Từ lịch sử lẫy lừng đến hiện tại vẫn cứ là số 1 tại Champions League!`
+        );
+      } else if (isTrophyWin && totalTrophies >= 2) {
+        offlineLines.push(
+          `Chúc mừng ${club.name}! Phòng truyền thống giờ đã chật cứng ${totalTrophies} danh hiệu rồi, HLV quá mát tay!`,
+          `Lại thêm một trang sử vàng nữa được viết tiếp sau chuỗi mùa giải thống trị vừa qua!`
+        );
+      } else if (isWin && streak >= 4) {
+        offlineLines.push(
+          `Chuỗi ${streak} trận thắng liên tiếp của ${club.name} đúng là hủy diệt! Đá kiểu này không biết đội nào cản nổi đây.`,
+          `Phong độ quá khủng khiếp sau trận trước! ${club.name} đang biến mọi đối thủ thành nền cho chuỗi ${streak} trận toàn thắng.`
+        );
+      }
+
+      if (recentNews.length && (isWin || isLoss || isEliminated || isTrophyWin)) {
+        const shortPrev = recentNews[0].length > 58 ? recentNews[0].slice(0, 58) + '…' : recentNews[0];
+        offlineLines.push(
+          `Nhớ trận/tin trước ("${shortPrev}") mà tới hôm nay cục diện đã nóng hơn hẳn! Đúng là mùa giải đầy cảm xúc.`
+        );
+      }
+
+      return { clubName: club.name, uclCount, totalTrophies, leagueCount, streak, promptContext, offlineLines };
     }
 
     function addNews({ title, tag, summary, rating = 4.5, subject = '', displayComments = null }) {
@@ -4642,7 +4754,7 @@
         const vp = VERIFIED_PUNDITS[Math.floor(Math.random() * VERIFIED_PUNDITS.length)];
         callGeminiSmart(
           STATE.geminiApiKey,
-          `Bạn là bình luận viên bóng đá ${vp[0]} (${vp[1]}). Hãy trả lời ngắn gọn (1-2 câu tự nhiên, hài hước hoặc sâu sắc, tiếng Việt) cho bình luận của HLV ${clubById(STATE.userClubId).name}: "${text}" dưới bài báo "${art.title}".`
+          `Bạn là bình luận viên bóng đá ${vp[0]} (${vp[1]}). Bối cảnh lịch sử & các trận trước: ${buildClubHistoryContext(art).promptContext} Hãy trả lời ngắn gọn (1-2 câu tự nhiên, đúng cảm xúc—bất ngờ/sốc nếu đội giàu thành tích vừa sảy chân hoặc bị loại, cuồng nhiệt nếu phá kỷ lục—tiếng Việt) cho bình luận của HLV ${clubById(STATE.userClubId).name}: "${text}" dưới bài báo "${art.title}".`
         ).then(({ text: aiReply }) => {
           if (aiReply) {
             newC.replies = [{ author: `${vp[0]} ✨`, verified: true, text: aiReply.trim().replace(/^["']|["']$/g, '') }];
@@ -4655,7 +4767,8 @@
     async function autoGenerateAINewsCommentsSilent(artId) {
       const art = STATE.news.find(a => a.id === artId);
       if (!art || !hasGeminiAI()) return;
-      const prompt = `Viết đúng 3 bình luận ngắn gọn, hài hước hoặc chuyên môn (mỗi dòng 1 bình luận, KHÔNG đánh số, tiếng Việt) của người hâm mộ và danh thủ bóng đá dưới bài báo: "${art.title}". Tóm tắt: "${art.summary}".`;
+      const _hCtxAuto = buildClubHistoryContext(art);
+      const prompt = `Bối cảnh lịch sử & các trận trước: ${_hCtxAuto.promptContext} Hãy viết đúng 3 bình luận ngắn gọn, giàu cảm xúc và liên kết trực tiếp tới lịch sử/danh hiệu/các trận trước (nếu đội giàu truyền thống hoặc vô địch C1 nhiều lần mà bị loại/thua thì tỏ ra sốc, không ngờ tới; nếu đang thắng liên tiếp thì phấn khích) — mỗi dòng 1 bình luận, KHÔNG đánh số, tiếng Việt — của người hâm mộ và danh thủ dưới bài báo: "${art.title}". Tóm tắt: "${art.summary}".`;
       try {
         const { text } = await callGeminiSmart(STATE.geminiApiKey, prompt);
         if (!text) return;
@@ -4689,18 +4802,21 @@
 
       let aiComments = [];
       if (hasGeminiAI()) {
-        const prompt = `Bạn là cộng đồng fan & chuyên gia bóng đá Việt Nam sôi nổi. Hãy viết đúng 3 bình luận ngắn gọn, tự nhiên, hài hước hoặc chuyên môn (mỗi dòng 1 bình luận, KHÔNG đánh số, KHÔNG dùng markdown) phản hồi cho bài báo: "${art.title}". Tóm tắt: "${art.summary}".`;
+        const _hCtxBtn = buildClubHistoryContext(art);
+        const prompt = `Bạn là cộng đồng fan & chuyên gia bóng đá Việt Nam sôi nổi. Bối cảnh lịch sử & các trận trước: ${_hCtxBtn.promptContext} Hãy viết đúng 3 bình luận ngắn gọn, tự nhiên, đúng cảm xúc (sốc/khó tin nếu đội từng vô địch nhiều lần bị loại hoặc sảy chân; tự hào/cuồng nhiệt nếu tiếp tục thống trị hoặc kéo dài chuỗi thắng) — mỗi dòng 1 bình luận, KHÔNG đánh số, KHÔNG dùng markdown — phản hồi cho bài báo: "${art.title}". Tóm tắt: "${art.summary}".`;
         const { text } = await callGeminiSmart(STATE.geminiApiKey, prompt);
         if (text) {
           aiComments = text.split('\n').map(l => l.replace(/^[-*•\d.\s]+/, '').trim()).filter(l => l.length > 8).slice(0, 3);
         }
       }
       if (!aiComments.length) {
+        const _hFb = buildClubHistoryContext(art).offlineLines || [];
         aiComments = [
+          ..._hFb.slice(0, 2),
           `Đọc xong bài "${art.title}" thấy mùa giải này căng như dây đàn thật sự!`,
           `Cục diện thay đổi từng vòng luôn, đá kiểu này anh em fan bóng đá xem sướng mắt quá.`,
           `Hy vọng ban huấn luyện giữ được sự tỉnh táo ở giai đoạn quyết định này!`
-        ];
+        ].slice(0, 3);
         toast(hasGeminiAI() ? 'Model AI đang bận/hết lượt — đã dùng bình luận thông minh mặc định.' : 'Chưa có khóa Gemini API — đã dùng bình luận thông minh mặc định.', 'info');
       } else {
         toast('✨ Đã thêm 3 bình luận AI từ Gemini!', 'success');
