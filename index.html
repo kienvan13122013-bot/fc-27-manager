@@ -4796,14 +4796,170 @@
     }
 
     // ARTICLE DETAIL MODAL (40–120 unique comments + user comment + occasional reply)
-    function openArticleModal(artId) {
-      const _artAuto = STATE.news.find(a => a.id === artId);
-      if (_artAuto && !_artAuto._aiAutoDone && hasGeminiAI()) {
-        _artAuto._aiAutoDone = true;
-        setTimeout(() => autoGenerateAINewsCommentsSilent(artId), 80);
+    let _activeArticleId = null;
+
+    function buildInstantAICommentsForArticle(art) {
+      const club = clubById(STATE.userClubId);
+      const clubName = club ? club.name : 'CLB';
+      const hCtx = (typeof buildClubHistoryContext === 'function') ? buildClubHistoryContext(art) : { offlineLines: [] };
+      const histLines = Array.isArray(hCtx.offlineLines) ? hCtx.offlineLines : [];
+      const title = String(art?.title || '');
+      const low = title.toLowerCase();
+      const dynamicPool = [];
+      if (/thắng|đại thắng|hủy diệt|bùng nổ|vô địch|đăng quang|cúp|kỷ lục/.test(low)) {
+        dynamicPool.push(
+          `Quá đẳng cấp! ${clubName} đá kiểu này thì đối thủ mùa này chỉ biết ngậm ngùi nhìn cúp thôi 🔥`,
+          `Đọc tiêu đề xong mà nổi da gà, bản lĩnh của nhà vô địch đúng là khác biệt hoàn toàn!`,
+          `Chiến thuật và tinh thần đều đạt đỉnh. Cứ đà này anh em fan lại chuẩn bị ăn mừng dài dài rồi!`
+        );
+      } else if (/thua|thất bại|sảy chân|bị loại|thủng lưới|đau/.test(low)) {
+        dynamicPool.push(
+          `Không thể tin nổi kết quả này luôn, nhưng bóng đá là vậy — mong HLV ${clubName} sớm xốc lại tinh thần toàn đội!`,
+          `Thất bại này hơi cay nhưng cũng là bài học đắt giá. Trận sau trở lại mạnh mẽ hơn nhé sếp!`,
+          `Vẫn luôn ủng hộ ${clubName}! Một trận sảy chân không thể xóa nhòa cả chặng đường vừa qua được.`
+        );
+      } else if (/hòa|kịch tính|phút cuối|cầm chân/.test(low)) {
+        dynamicPool.push(
+          `Trận đấu đúng nghĩa nghẹt thở tới giây cuối cùng, chia điểm thế này vẫn còn nguyên cơ hội!`,
+          `Xem mà tim đập thình thịch luôn. Hàng công chỉ cần sắc hơn chút nữa là có trọn 3 điểm rồi.`,
+          `Căng như dây đàn! Cả hai đội đều chơi sòng phẳng quá đẳng cấp.`
+        );
+      } else {
+        dynamicPool.push(
+          `Tin này nóng hổi quá! Không biết nước đi tiếp theo của ${clubName} sẽ làm cả giải đấu bất ngờ tới mức nào đây.`,
+          `Đọc xong thấy mùa giải này đáng xem từng vòng luôn, drama nối tiếp drama!`,
+          `Rất đáng chờ đợi, hy vọng ban huấn luyện giữ được sự tập trung cao nhất cho chặng đường phía trước.`
+        );
       }
+      const combined = [...histLines, ...shuffleArr(dynamicPool)];
+      const seenTxt = new Set();
+      const chosen = [];
+      for (const line of combined) {
+        const t = String(line || '').trim();
+        if (!t || seenTxt.has(t)) continue;
+        seenTxt.add(t);
+        chosen.push(t);
+        if (chosen.length >= 3) break;
+      }
+      const celebs = shuffleArr(VERIFIED_PUNDITS);
+      return chosen.map((txtLine, i) => {
+        const vp = celebs[i % celebs.length];
+        return {
+          id: 'aiinst_' + Date.now() + '_' + i + '_' + Math.floor(Math.random() * 999),
+          author: `${vp[0]} ✨`,
+          verified: true,
+          role: vp[1],
+          time: 'Vừa xong',
+          likes: 150 + Math.floor(Math.random() * 880),
+          text: txtLine,
+          _isInstantAI: true,
+          replies: []
+        };
+      });
+    }
+
+    function buildInstantAIReplyText(userText, vp, art) {
+      const low = String(userText || '').toLowerCase();
+      const clubName = clubById(STATE.userClubId)?.name || 'CLB';
+      if (/thua|xin lỗi|tệ|kém|lỗi|cố gắng|chưa tốt|buồn|thất vọng/.test(low)) {
+        const p = [
+          `Đừng tự trách quá HLV ơi, ${clubName} còn cả chặng đường dài phía trước — tin sếp sẽ vực dậy toàn đội!`,
+          `Nói thẳng và chịu trách nhiệm thế này mới là bản lĩnh của nhà cầm quân lớn. Trận tới làm lại nhé!`,
+          `Ai chẳng có lúc sảy chân, quan trọng là phản ứng sau trận. Tôi vẫn đặt trọn niềm tin vào bạn!`
+        ];
+        return p[Math.floor(Math.random() * p.length)];
+      }
+      if (/thắng|vô địch|cúp|ngon|đỉnh|bá đạo|mạnh|khủng|tuyệt|ez|dễ/.test(low)) {
+        const p = [
+          `Quá cháy HLV ơi! Với phong độ này của ${clubName}, chiếc cúp đang gọi tên sếp rồi 🔥`,
+          `Sự tự tin hoàn toàn có cơ sở! Phòng thay đồ đang hừng hực khí thế lắm đây.`,
+          `Nghe sếp nói xong fan sướng rơn luôn, cứ giữ đúng nhịp này là không đối thủ nào cản nổi!`
+        ];
+        return p[Math.floor(Math.random() * p.length)];
+      }
+      if (/mua|bán|chuyển nhượng|hợp đồng|lương|cầu thủ|ký|tiền/.test(low)) {
+        const p = [
+          `Here we go! Nước đi trên thị trường chuyển nhượng của ${clubName} đúng là đáng chờ đợi thật sự!`,
+          `Đầu tư đúng chỗ thì hiệu quả nhân đôi. Người hâm mộ đang hóng tin bom tấn từ sếp lắm đây.`,
+          `Tư duy xây dựng đội hình rất sắc bén, vừa giữ được sức mạnh vừa tính đường dài!`
+        ];
+        return p[Math.floor(Math.random() * p.length)];
+      }
+      if (/thẻ|trọng tài|var|phạt|bất công|ép|xử/.test(low)) {
+        const p = [
+          `Tình huống đó đúng là gây tranh cãi dữ dội thật, xem lại góc quay chậm ai cũng phải lắc đầu!`,
+          `Thôi giữ cái đầu lạnh HLV ơi, mình không thay đổi được trọng tài nhưng có thể thắng bằng đẳng cấp trên sân.`,
+          `Cộng đồng fan cũng đang bàn tán rần rần về pha bóng đó, hoàn toàn hiểu cảm giác của bạn!`
+        ];
+        return p[Math.floor(Math.random() * p.length)];
+      }
+      const gen = [
+        `Chuẩn luôn HLV ơi! Góc nhìn rất sắc bén, đúng chất một nhà cầm quân hàng đầu thế giới.`,
+        `Đồng tình hoàn toàn với phát biểu của sếp dưới bài "${String(art?.title || '').slice(0, 42)}..." 🔥`,
+        `Đọc bình luận của bạn xong thấy yên tâm hẳn cho chặng đường sắp tới của ${clubName}!`,
+        `Tôi từng xem nhiều trận lớn và phải công nhận cách nhìn nhận vấn đề của bạn rất chín chắn.`,
+        `Fan đang thả tim ầm ầm cho câu nói này của sếp rồi đấy!`
+      ];
+      return gen[Math.floor(Math.random() * gen.length)];
+    }
+
+    function renderArticleCommentsHTML(art) {
+      return (art.comments || []).map(c => `
+        <div class="p-3 rounded-xl bg-slate-900/90 border ${c.isUser ? 'border-fc-accent/50' : 'border-slate-800/80'}">
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <div class="flex items-center gap-1.5 text-xs font-bold ${c.isUser ? 'text-fc-accent' : 'text-white'}">
+              <span>${c.author}</span>
+              ${c.verified ? `<span class="inline-flex items-center justify-center w-4 h-4 rounded-full bg-sky-500 text-white text-[10px]" title="Đã xác minh">✓</span>` : ''}
+              ${c.role ? `<span class="text-[10px] font-medium text-sky-300">• ${c.role}</span>` : ''}
+            </div>
+            <span class="text-[10px] text-slate-500">${c.time}</span>
+          </div>
+          <p class="text-xs text-slate-300 leading-relaxed">${c.text}</p>
+          <div class="mt-1.5 text-[10px] text-slate-500">👍 ${c.likes} lượt thích</div>
+          ${c.replies?.length ? `
+            <div class="mt-2 ml-4 pl-3 border-l-2 border-slate-700 space-y-1.5">
+              ${c.replies.map(r => `
+                <div class="text-xs">
+                  <span class="font-bold text-sky-300">${r.author}</span>
+                  ${r.verified ? `<span class="inline-flex items-center justify-center w-3.5 h-3.5 rounded-full bg-sky-500 text-white text-[9px] ml-0.5">✓</span>` : ''}
+                  <span class="text-slate-300 ml-1">${r.text}</span>
+                </div>
+              `).join('')}
+            </div>
+          ` : ''}
+        </div>
+      `).join('');
+    }
+
+    function updateArticleCommentsInPlace(artId) {
+      if (_activeArticleId !== artId) return;
+      const art = STATE.news.find(a => a.id === artId);
+      const listEl = document.getElementById('art-comments-list');
+      const countEl = document.getElementById('art-comments-count');
+      if (!art || !listEl) return;
+      listEl.innerHTML = renderArticleCommentsHTML(art);
+      if (countEl) {
+        countEl.textContent = `💬 ${art.displayComments} bình luận (đang hiển thị ${art.comments.length} bình luận nổi bật)`;
+      }
+    }
+
+    function openArticleModal(artId) {
       const art = STATE.news.find(a => a.id === artId);
       if (!art) return;
+      _activeArticleId = artId;
+
+      // Instant 0ms AI comments on open so user never stares at an empty/waiting box
+      if (!art._aiAutoDone) {
+        art._aiAutoDone = true;
+        const instantComments = buildInstantAICommentsForArticle(art);
+        if (!Array.isArray(art.comments)) art.comments = [];
+        art.comments.unshift(...instantComments);
+        if (hasGeminiAI()) {
+          // Silently upgrade those instant comments with live Gemini AI in the background
+          setTimeout(() => autoGenerateAINewsCommentsSilent(artId, instantComments.map(x => x.id)), 20);
+        }
+      }
+
       // Auto-build BLV match timeline for older saved match articles that didn't have one yet!
       if (!Array.isArray(art.matchTimeline) || !art.matchTimeline.length) {
         const scoreMatch = (art.title || '').match(/:\s*(.+?)\s+(\d+)[–-](\d+)\s+([^()]+)/);
@@ -4843,43 +4999,19 @@
             <button onclick="toggleLikeArticle('${art.id}', true)" class="flex items-center gap-1.5 font-bold ${art.liked ? 'text-rose-400' : 'text-slate-300 hover:text-rose-400'}">
               <span>${art.liked ? '❤️' : '🤍'}</span> ${art.likes.toLocaleString('vi-VN')}
             </button>
-            <span class="text-slate-400">💬 ${art.displayComments} bình luận (đang hiển thị ${art.comments.length} bình luận nổi bật)</span>
+            <span id="art-comments-count" class="text-slate-400">💬 ${art.displayComments} bình luận (đang hiển thị ${art.comments.length} bình luận nổi bật)</span>
           </div>
 
-          <!-- Post own comment + AI smart pundit comments button -->
+          <!-- Post own comment + AI instant badge -->
           <div class="my-4 flex flex-wrap gap-2">
             <input id="art-comment-inp" type="text" placeholder="Viết bình luận của bạn với tư cách HLV trưởng..." class="flex-1 min-w-[200px] px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-fc-accent" onkeydown="if(event.key==='Enter') postArticleComment('${art.id}')" />
             <button onclick="postArticleComment('${art.id}')" class="px-4 py-2.5 rounded-xl bg-fc-accent text-slate-950 font-black text-sm">Đăng</button>
-            <span id="ai-news-btn" class="px-3 py-2.5 rounded-xl bg-purple-500/15 border border-purple-400/35 text-purple-200 font-bold text-[11px] flex items-center gap-1">✨ AI tự động</span>
+            <span id="ai-news-btn" class="px-3 py-2.5 rounded-xl bg-purple-500/15 border border-purple-400/35 text-purple-200 font-bold text-[11px] flex items-center gap-1">⚡ AI tức thì</span>
           </div>
 
           <!-- Comments list -->
-          <div class="space-y-2.5 max-h-[45vh] overflow-y-auto pr-1">
-            ${art.comments.map(c => `
-              <div class="p-3 rounded-xl bg-slate-900/90 border ${c.isUser ? 'border-fc-accent/50' : 'border-slate-800/80'}">
-                <div class="flex items-center justify-between gap-2 mb-1">
-                  <div class="flex items-center gap-1.5 text-xs font-bold ${c.isUser ? 'text-fc-accent' : 'text-white'}">
-                    <span>${c.author}</span>
-                    ${c.verified ? `<span class="inline-flex items-center justify-center w-4 h-4 rounded-full bg-sky-500 text-white text-[10px]" title="Đã xác minh">✓</span>` : ''}
-                    ${c.role ? `<span class="text-[10px] font-medium text-sky-300">• ${c.role}</span>` : ''}
-                  </div>
-                  <span class="text-[10px] text-slate-500">${c.time}</span>
-                </div>
-                <p class="text-xs text-slate-300 leading-relaxed">${c.text}</p>
-                <div class="mt-1.5 text-[10px] text-slate-500">👍 ${c.likes} lượt thích</div>
-                ${c.replies?.length ? `
-                  <div class="mt-2 ml-4 pl-3 border-l-2 border-slate-700 space-y-1.5">
-                    ${c.replies.map(r => `
-                      <div class="text-xs">
-                        <span class="font-bold text-sky-300">${r.author}</span>
-                        ${r.verified ? `<span class="inline-flex items-center justify-center w-3.5 h-3.5 rounded-full bg-sky-500 text-white text-[9px] ml-0.5">✓</span>` : ''}
-                        <span class="text-slate-300 ml-1">${r.text}</span>
-                      </div>
-                    `).join('')}
-                  </div>
-                ` : ''}
-              </div>
-            `).join('')}
+          <div id="art-comments-list" class="space-y-2.5 max-h-[45vh] overflow-y-auto pr-1">
+            ${renderArticleCommentsHTML(art)}
           </div>
         </div>
       `);
@@ -4911,45 +5043,46 @@
         text,
         replies: []
       };
-      // Multiple automatic replies (2-4 commenters incl. famous legends & pundits!)
-      const replyCount = 2 + Math.floor(Math.random() * 3);
+      // Instant 1 to 3 AI replies (0ms perceived latency!)
+      const replyCount = 1 + Math.floor(Math.random() * 3);
       const pickedPundits = shuffleArr(VERIFIED_PUNDITS).slice(0, replyCount);
-      const repliesPool = [
-        'Chuẩn luôn HLV ơi! Người hâm mộ tụi em đang đặt trọn niềm tin vào sếp mùa này.',
-        'Góc nhìn rất sắc bén, đúng phong cách của một nhà cầm quân hàng đầu thế giới!',
-        'Khâm phục bản lĩnh của sếp. Cứ đá thế này thì chiếc cúp sớm muộn cũng về phòng truyền thống thôi!',
-        'Nghe sếp phát biểu xong nổi da gà luôn, phòng thay đồ chắc đang hừng hực khí thế lắm!',
-        'Here we go! Mình cũng đồng ý với quan điểm của HLV trưởng lần này 🔥',
-        'Tôi từng dẫn dắt nhiều đội lớn và tôi thấy cách nhìn nhận trận đấu của bạn rất chín chắn.'
-      ];
-      pickedPundits.forEach((vp, i) => {
+      pickedPundits.forEach((vp) => {
         newC.replies.push({
-          author: vp[0],
+          author: `${vp[0]} ✨`,
           verified: true,
-          text: repliesPool[(Date.now() + i) % repliesPool.length]
+          text: buildInstantAIReplyText(text, vp, art)
         });
       });
       art.comments.unshift(newC);
-      openArticleModal(artId);
-      // If Gemini API key is configured, also generate a smart AI pundit reply!
+      if (inp) inp.value = '';
+      updateArticleCommentsInPlace(artId);
+
+      // Simultaneously upgrade ALL 1-3 replies with real Gemini AI in one single fast batch call
       if (hasGeminiAI()) {
-        const vp = VERIFIED_PUNDITS[Math.floor(Math.random() * VERIFIED_PUNDITS.length)];
+        const punditList = pickedPundits.map((vp, i) => `${i + 1}. ${vp[0]} (${vp[1]})`).join('; ');
         callGeminiSmart(
           STATE.geminiApiKey,
-          `Bạn là bình luận viên bóng đá ${vp[0]} (${vp[1]}). Bối cảnh lịch sử & các trận trước: ${buildClubHistoryContext(art).promptContext} Hãy trả lời ngắn gọn (1-2 câu tự nhiên, đúng cảm xúc—bất ngờ/sốc nếu đội giàu thành tích vừa sảy chân hoặc bị loại, cuồng nhiệt nếu phá kỷ lục—tiếng Việt) cho bình luận của HLV ${clubById(STATE.userClubId).name}: "${text}" dưới bài báo "${art.title}".`
+          `Hãy đóng vai ${replyCount} người sau đây: ${punditList}. Bối cảnh lịch sử & các trận trước: ${buildClubHistoryContext(art).promptContext}. Trả lời ngắn gọn (1 câu tự nhiên tiếng Việt mỗi người, mỗi dòng 1 câu trả lời, KHÔNG đánh số, KHÔNG ghi tên người nói) cho bình luận của HLV ${clubById(STATE.userClubId).name}: "${text}" dưới bài báo "${art.title}".`
         ).then(({ text: aiReply }) => {
-          if (aiReply) {
-            newC.replies = [{ author: `${vp[0]} ✨`, verified: true, text: aiReply.trim().replace(/^["']|["']$/g, '') }];
-            openArticleModal(artId);
-          }
+          if (!aiReply) return;
+          const lines = aiReply.split('\n').map(l => l.replace(/^[-*•\d.\s]+/, '').replace(/^["']|["']$/g, '').trim()).filter(l => l.length > 6);
+          if (!lines.length) return;
+          pickedPundits.forEach((vp, i) => {
+            if (lines[i] && newC.replies[i]) {
+              newC.replies[i] = { author: `${vp[0]} ✨`, verified: true, text: lines[i] };
+            }
+          });
+          updateArticleCommentsInPlace(artId);
         }).catch(() => {});
       }
     }
 
-    async function autoGenerateAINewsCommentsSilent(artId) {
+    async function autoGenerateAINewsCommentsSilent(artId, replaceIds = []) {
       const art = STATE.news.find(a => a.id === artId);
       if (!art || !hasGeminiAI()) return;
       const _hCtxAuto = buildClubHistoryContext(art);
+      const badge = document.getElementById('ai-news-btn');
+      if (badge && _activeArticleId === artId) badge.textContent = '✨ AI đang tinh chỉnh...';
       const prompt = `Bối cảnh lịch sử & các trận trước: ${_hCtxAuto.promptContext} Hãy viết đúng 3 bình luận ngắn gọn, giàu cảm xúc và liên kết trực tiếp tới lịch sử/danh hiệu/các trận trước (nếu đội giàu truyền thống hoặc vô địch C1 nhiều lần mà bị loại/thua thì tỏ ra sốc, không ngờ tới; nếu đang thắng liên tiếp thì phấn khích) — mỗi dòng 1 bình luận, KHÔNG đánh số, tiếng Việt — của người hâm mộ và danh thủ dưới bài báo: "${art.title}". Tóm tắt: "${art.summary}".`;
       try {
         const { text } = await callGeminiSmart(STATE.geminiApiKey, prompt);
@@ -4957,23 +5090,36 @@
         const lines = text.split('\n').map(l => l.replace(/^[-*•\d.\s]+/, '').trim()).filter(l => l.length > 8).slice(0, 3);
         if (!lines.length) return;
         const celebs = shuffleArr(VERIFIED_PUNDITS);
-        lines.forEach((txtLine, i) => {
-          const vp = celebs[i % celebs.length];
-          art.comments.unshift({
-            id: 'aiauto_' + Date.now() + '_' + i,
-            author: `${vp[0]} ✨`,
-            verified: true,
-            role: vp[1],
-            time: 'Vừa xong',
-            likes: 180 + Math.floor(Math.random() * 900),
-            text: txtLine,
-            replies: []
+        if (Array.isArray(replaceIds) && replaceIds.length) {
+          // Upgrade existing instant AI comments in-place so nothing jumps or duplicates!
+          replaceIds.forEach((rid, i) => {
+            const target = art.comments.find(c => c.id === rid);
+            if (target && lines[i]) {
+              target.text = lines[i];
+              target._isInstantAI = false;
+            }
           });
-        });
-        if (document.getElementById('art-comment-inp')) {
-          openArticleModal(artId);
+        } else {
+          lines.forEach((txtLine, i) => {
+            const vp = celebs[i % celebs.length];
+            art.comments.unshift({
+              id: 'aiauto_' + Date.now() + '_' + i,
+              author: `${vp[0]} ✨`,
+              verified: true,
+              role: vp[1],
+              time: 'Vừa xong',
+              likes: 180 + Math.floor(Math.random() * 900),
+              text: txtLine,
+              replies: []
+            });
+          });
         }
+        updateArticleCommentsInPlace(artId);
       } catch (_) {}
+      finally {
+        const b2 = document.getElementById('ai-news-btn');
+        if (b2 && _activeArticleId === artId) b2.textContent = '⚡ AI tức thì';
+      }
     }
 
     async function generateAINewsComments(artId) {
