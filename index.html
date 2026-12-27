@@ -432,7 +432,10 @@
         <i data-lucide="award" class="w-4 h-4 shrink-0"></i><span>Văn phòng & Cúp</span>
       </button>
       <button data-tab="shop" class="nav-btn whitespace-nowrap flex items-center gap-2.5 px-3 py-2.5 rounded-xl border border-transparent text-xs md:text-sm font-semibold text-slate-300 hover:bg-slate-800/60 transition">
-        <span class="text-base">🛍️</span><span>Mua sắm</span>
+        <span class="text-base">📜</span><span>Rút hợp đồng</span>
+      </button>
+      <button data-tab="browser" class="nav-btn whitespace-nowrap flex items-center gap-2.5 px-3 py-2.5 rounded-xl border border-transparent text-xs md:text-sm font-semibold text-slate-300 hover:bg-slate-800/60 transition">
+        <span class="text-base">🌐</span><span>Trình duyệt</span>
       </button>
       <button data-tab="leaderboard" class="nav-btn whitespace-nowrap flex items-center gap-2.5 px-3 py-2.5 rounded-xl border border-transparent text-xs md:text-sm font-semibold text-slate-300 hover:bg-slate-800/60 transition">
         <span class="text-base">🏅</span><span>BXH HLV</span>
@@ -5485,6 +5488,7 @@
       else if (STATE.tab === 'news') main.innerHTML = viewNews();
       else if (STATE.tab === 'office') main.innerHTML = viewOffice();
       else if (STATE.tab === 'shop') main.innerHTML = viewShop();
+      else if (STATE.tab === 'browser') main.innerHTML = viewBrowser();
       else if (STATE.tab === 'leaderboard') main.innerHTML = viewLeaderboard();
       else if (STATE.tab === 'clubs') main.innerHTML = viewClubs();
       lucide.createIcons();
@@ -7931,34 +7935,385 @@
       renderPocketContractModal();
     }
 
-    function viewShop() {
-      const wealth = Number(STATE.personalWealth || 0);
-      const ownedSet = new Set(Array.isArray(STATE.ownedLuxuryIds) ? STATE.ownedLuxuryIds : []);
-      const cats = [
-        ['watch', '⌚ Đồng hồ (12)'],
-        ['car', '🏎️ Siêu xe (90)'],
-        ['house', '🏰 Nhà & Biệt thự (30)'],
-        ['aircraft', '✈️ Phi cơ & Trực thăng (10)'],
-        ['other', '💎 Khác & Endgame (15)'],
-        ['owned', `✅ Đã mua (${ownedSet.size})`],
-        ['showroom', `🏛️ Showroom (${(Array.isArray(STATE.pinnedLuxuryIds)?STATE.pinnedLuxuryIds:[]).length}/2)`]
+    // ===== BROWSER / LUXMARKET STATE =====
+    let _browserUrl = 'https://luxmarket.fc27.shop';
+    let _browserNotFound = false;
+    let _browserLastQuery = '';
+    const LUX_GALLERY_KEY = 'fc27_lux_gallery_v3';
+    const _luxGalDone = new Set();
+    const LUX_GALLERY_CACHE = (() => {
+      try { return JSON.parse(localStorage.getItem(LUX_GALLERY_KEY) || '{}') || {}; } catch (_) { return {}; }
+    })();
+    let _activeProdModalId = null;
+    let _activeProdSlide = 0;
+
+    function navigateBrowser(raw) {
+      const val = String(raw || '').trim();
+      _browserLastQuery = val;
+      const low = val.toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/.*$/, '').trim();
+      if (!low || low === 'luxmarket.fc27.shop' || low === 'luxmarket' || low === 'luxmarket.shop' || low === 'fc27luxury.shop') {
+        _browserUrl = 'https://luxmarket.fc27.shop';
+        _browserNotFound = false;
+      } else {
+        _browserUrl = val.startsWith('http') ? val : `https://${val}`;
+        _browserNotFound = true;
+      }
+      render();
+    }
+
+    function getLuxuryMeta(it) {
+      const b = String(it.brand || '').toLowerCase();
+      const n = String(it.name || '').toLowerCase();
+      const map = [
+        ['rolex', 'Rolex SA', 'Geneva, Thụy Sĩ'],
+        ['patek philippe', 'Patek Philippe SA', 'Geneva, Thụy Sĩ'],
+        ['audemars piguet', 'Audemars Piguet', 'Le Brassus, Thụy Sĩ'],
+        ['richard mille', 'Richard Mille SA', 'Les Breuleux, Thụy Sĩ'],
+        ['vacheron', 'Vacheron Constantin', 'Geneva, Thụy Sĩ'],
+        ['omega', 'Omega SA', 'Biel/Bienne, Thụy Sĩ'],
+        ['cartier', 'Cartier SA', 'Paris, Pháp'],
+        ['jacob', 'Jacob & Co.', 'New York, Hoa Kỳ'],
+        ['ferrari', 'Automobili Ferrari S.p.A.', 'Maranello, Ý'],
+        ['lamborghini', 'Automobili Lamborghini S.p.A.', 'Sant’Agata Bolognese, Ý'],
+        ['bugatti', 'Bugatti Automobiles S.A.S.', 'Molsheim, Pháp'],
+        ['porsche', 'Dr. Ing. h.c. F. Porsche AG', 'Stuttgart, Đức'],
+        ['mercedes', 'Mercedes-AMG GmbH', 'Affalterbach, Đức'],
+        ['mclaren', 'McLaren Automotive Ltd.', 'Woking, Anh'],
+        ['rolls-royce', 'Rolls-Royce Motor Cars Ltd.', 'Goodwood, Anh'],
+        ['bentley', 'Bentley Motors Ltd.', 'Crewe, Anh'],
+        ['aston martin', 'Aston Martin Lagonda', 'Gaydon, Anh'],
+        ['pagani', 'Pagani Automobili S.p.A.', 'Modena, Ý'],
+        ['koenigsegg', 'Koenigsegg Automotive AB', 'Ängelholm, Thụy Điển'],
+        ['maserati', 'Maserati S.p.A.', 'Modena, Ý'],
+        ['bmw', 'BMW M GmbH', 'Munich, Đức'],
+        ['audi', 'Audi Sport GmbH', 'Neckarsulm, Đức'],
+        ['ford', 'Ford Performance', 'Dearborn, Hoa Kỳ'],
+        ['chevrolet', 'General Motors (Chevrolet)', 'Detroit, Hoa Kỳ'],
+        ['nissan', 'Nissan Motor Co., Ltd.', 'Yokohama, Nhật Bản'],
+        ['toyota', 'Toyota Gazoo Racing', 'Toyota City, Nhật Bản'],
+        ['honda', 'Honda Motor Co., Ltd.', 'Tokyo, Nhật Bản'],
+        ['lexus', 'Lexus (Toyota Motor Corp.)', 'Nagoya, Nhật Bản'],
+        ['lotus', 'Group Lotus plc', 'Hethel, Anh'],
+        ['rimac', 'Rimac Automobili', 'Sveta Nedelja, Croatia'],
+        ['gulfstream', 'Gulfstream Aerospace Corp.', 'Savannah, Hoa Kỳ'],
+        ['bombardier', 'Bombardier Aviation', 'Montreal, Canada'],
+        ['boeing', 'Boeing Commercial Airplanes', 'Seattle, Hoa Kỳ'],
+        ['airbus', 'Airbus Corporate Jets', 'Toulouse, Pháp'],
+        ['cessna', 'Textron Aviation (Cessna)', 'Wichita, Hoa Kỳ'],
+        ['dassault', 'Dassault Aviation', 'Saint-Cloud, Pháp'],
+        ['bell', 'Bell Textron Inc.', 'Fort Worth, Hoa Kỳ'],
+        ['sikorsky', 'Sikorsky Aircraft (Lockheed Martin)', 'Stratford, Hoa Kỳ'],
+        ['eclipse', 'Blohm+Voss / Lürssen', 'Hamburg, Đức'],
+        ['du thuyền', 'Lürssen Yachts GmbH', 'Bremen, Đức'],
+        ['monaco', 'Sotheby’s International Realty', 'Roquebrune-Cap-Martin, Pháp'],
+        ['quần đảo', 'Vladi Private Islands', 'Nam Thái Bình Dương'],
+        ['sân vận động', 'Wembley National Stadium Ltd.', 'London, Anh']
       ];
-      const filteredLux = LUXURY_ITEMS.filter(it => {
-        const matchCat = _shopLuxCat === 'showroom' ? (Array.isArray(STATE.pinnedLuxuryIds) && STATE.pinnedLuxuryIds.includes(it.id)) : (_shopLuxCat === 'owned' ? ownedSet.has(it.id) : it.cat === _shopLuxCat);
-        const q = _shopSearch.trim().toLowerCase();
-        const matchQ = !q || it.name.toLowerCase().includes(q) || it.brand.toLowerCase().includes(q);
-        return matchCat && matchQ;
-      });
-      if (_shopSection === 'personal') {
-        queueLuxPhotos(filteredLux.slice(0, 90));
+      let maker = it.brand || 'LuxMarket Global', origin = 'Châu Âu';
+      for (const [k, m, o] of map) {
+        if (b.includes(k) || n.includes(k)) { maker = m; origin = o; break; }
+      }
+      const hash = Array.from(String(it.id || 'x')).reduce((a, c) => a + c.charCodeAt(0) * 17, 0);
+      const rating = (4.7 + (hash % 4) * 0.1).toFixed(1);
+      const reviews = 18 + (hash % 184);
+      const catNames = {
+        watch: ['Đồng hồ xa xỉ Thụy Sĩ', 'Bảo hành quốc tế 10 năm', 'Chế tác thủ công tinh xảo với bộ máy cơ học chuẩn chronometer, mặt kính sapphire chống xước và hộp gỗ bọc da dành riêng cho giới sưu tầm.'],
+        car: ['Siêu xe & Hypercar', 'Bảo dưỡng VIP 5 năm tận nơi', 'Khung gầm khí động học chuẩn đường đua kết hợp nội thất da thủ công cao cấp, mang lại khả năng tăng tốc bùng nổ và đẳng cấp khác biệt mỗi lần lăn bánh.'],
+        house: ['Bất động sản hạng sang', 'Pháp lý đầy đủ & bàn giao chìa khóa trao tay', 'Tọa lạc tại vị trí riêng tư đắc địa, thiết kế kiến trúc biểu tượng kèm hồ bơi vô cực, phòng gym riêng, hầm rượu và hệ thống an ninh 24/7.'],
+        aircraft: ['Hàng không tư nhân', 'Gói bảo trì & phi hành đoàn chuyên biệt', 'Tầm bay liên lục địa êm ái, khoang nội thất thương gia tùy biến da thật, kết nối vệ tinh tốc độ cao giúp HLV di chuyển khắp châu Âu nhẹ như không.'],
+        other: ['Bộ sưu tập siêu hiếm / Endgame', 'Chứng nhận sở hữu toàn cầu', 'Tài sản biểu tượng giới hạn dành riêng cho những HLV đã chạm đỉnh sự nghiệp — khẳng định vị thế tuyệt đối trên BXH Online.']
+      };
+      const [catLabel, warranty, baseDesc] = catNames[it.cat] || catNames.other;
+      const tierLine = it.price >= 300 ? 'Thuộc phân khúc di sản Endgame hiếm có trên toàn thế giới, chỉ mở bán qua đặt cọc riêng.'
+        : it.price >= 50 ? 'Tác phẩm đỉnh cao trong giới tỷ phú, được bàn giao trực tiếp qua đội ngũ concierge riêng.'
+        : it.price >= 5 ? 'Phiên bản cao cấp được ưa chuộng nhất bởi các danh thủ và HLV hàng đầu.'
+        : 'Lựa chọn tinh tế để khởi đầu bộ sưu tập tài sản cá nhân của HLV.';
+      const desc = `${it.name} do ${maker} (${origin}) chế tác — ${baseDesc} ${tierLine} Khi sở hữu, bạn nhận ngay +1 niềm tin từ Ban lãnh đạo, tính vào tổng bộ sưu tập Showroom và có thể ghim khoe trực tiếp trên BXH HLV Online.`;
+      return { maker, origin, rating, reviews, catLabel, warranty, desc };
+    }
+
+    function canonLuxImgKey(u) {
+      if (!u || typeof u !== 'string') return '';
+      try {
+        const clean = decodeURIComponent(u.split('?')[0].split('#')[0]).toLowerCase();
+        const parts = clean.split('/').filter(Boolean);
+        if (!parts.length) return clean;
+        // Handle Wikimedia /thumb/.../<RealFile>/<width>px-<RealFile>
+        let file = parts[parts.length - 1];
+        if (parts.length >= 2 && /^\d+px-/.test(file)) {
+          file = file.replace(/^\d+px-/, '');
+          const parent = parts[parts.length - 2];
+          if (parent && /\.(jpg|jpeg|png|webp|gif)$/.test(parent)) file = parent;
+        }
+        return file
+          .replace(/^file:/, '')
+          .replace(/\.(jpe?g|png|webp|gif)$/, '')
+          .replace(/[\s_\-]+/g, '_')
+          .trim();
+      } catch (_) {
+        return String(u).toLowerCase().split('?')[0].trim();
+      }
+    }
+
+    function dedupeLuxUrls(list) {
+      const out = [];
+      const seenKey = new Set();
+      for (const u of (list || [])) {
+        if (!u || typeof u !== 'string') continue;
+        const k = canonLuxImgKey(u);
+        if (!k || seenKey.has(k)) continue;
+        seenKey.add(k);
+        out.push(u);
+      }
+      return out;
+    }
+
+    async function fetchProductGalleryPhotos(it) {
+      if (!it) return [];
+      const cached = dedupeLuxUrls(LUX_GALLERY_CACHE[it.id]);
+      if (Array.isArray(cached) && cached.length >= 2) {
+        LUX_GALLERY_CACHE[it.id] = cached.slice(0, 3);
+        _luxGalDone.add(it.id);
+        return LUX_GALLERY_CACHE[it.id];
+      }
+      const baseMain = LUX_PHOTO_CACHE[it.id] || '';
+      const results = [];
+      const seenKeys = new Set();
+      const seenSha1 = new Set();
+      const isBadUrl = (u) => {
+        if (!u || typeof u !== 'string') return true;
+        const low = u.toLowerCase();
+        return /svg|icon|logo|flag|map|coat_of_arms|signature|commons-logo|wikimedia\.org\/wikipedia\/commons\/thumb\/[0-9a-f]\/[0-9a-f]{2}\/[a-z_]*logo|placeholder|diagram|locator|crest|emblem|arrow|button|edit-|badge|chart|graph|plaque|poster|flyer|stamp|coin/.test(low);
+      };
+      const stopWords = new Set(['the','and','for','with','edition','limited','special','vip','endgame','date','auto','pro','new','classic','super','hyper','private','royal','club','gold','black','white','blue','red','silver','carbon','model','series','ii','iii','iv','gt','rs','amg']);
+      const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+      const qTokens = norm(it.q || it.name).split(' ').filter(t => t.length >= 2 && !stopWords.has(t));
+      const bTokens = norm(it.brand || '').split(' ').filter(t => t.length >= 3 && !stopWords.has(t) && !/endgame|du|thuyen|bat|dong|san|hang|khong|quan|dao|bieu|tuong/.test(t));
+      const primaryKey = bTokens[0] || qTokens[0] || '';
+      const secondaryKey = qTokens.find(t => t !== primaryKey && t.length >= 2) || '';
+      const isStrictMatch = (title) => {
+        const nt = norm(title);
+        if (!nt) return false;
+        if (primaryKey && !nt.includes(primaryKey)) return false;
+        if (secondaryKey && qTokens.length >= 2 && !nt.includes(secondaryKey)) {
+          // For car/watch models, allow numeric/short code match (e.g. "f40", "911", "720s", "5711")
+          const codeTok = qTokens.find(t => /\d/.test(t));
+          if (!codeTok || !nt.includes(codeTok)) return false;
+        }
+        return true;
+      };
+      const pushUrl = (u, sha1 = '') => {
+        if (!u || isBadUrl(u) || results.length >= 3) return;
+        const k = canonLuxImgKey(u);
+        if (!k || seenKeys.has(k)) return;
+        if (sha1 && seenSha1.has(sha1)) return;
+        seenKeys.add(k);
+        if (sha1) seenSha1.add(sha1);
+        results.push(u);
+        if (!LUX_PHOTO_CACHE[it.id] && results.length === 1) {
+          LUX_PHOTO_CACHE[it.id] = u;
+        }
+      };
+      if (baseMain) pushUrl(baseMain);
+
+      const qStr = it.q || it.name;
+      // 1) Exact Wikipedia page + its images (highest accuracy)
+      try {
+        const exactRes = await fetch(`https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&titles=${encodeURIComponent(qStr)}&redirects=1&prop=pageimages|images&piprop=thumbnail&pithumbsize=720&imlimit=20`);
+        if (exactRes.ok) {
+          const ed = await exactRes.json();
+          const pages = Object.values(ed?.query?.pages || {}).filter(pg => pg && !pg.missing);
+          for (const pg of pages) {
+            if (isStrictMatch(pg.title || '')) {
+              pushUrl(pg?.thumbnail?.source);
+            }
+          }
+          if (results.length < 3) {
+            const fileTitles = [];
+            for (const pg of pages) {
+              if (!isStrictMatch(pg.title || '')) continue;
+              for (const im of (pg.images || [])) {
+                const t = im?.title || '';
+                if (/\.(jpg|jpeg|png)$/i.test(t) && !isBadUrl(t) && isStrictMatch(t)) fileTitles.push(t);
+                if (fileTitles.length >= 10) break;
+              }
+            }
+            if (fileTitles.length) {
+              const imgRes = await fetch(`https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&titles=${encodeURIComponent(fileTitles.slice(0, 12).join('|'))}&prop=imageinfo&iiprop=url|size|sha1&iiurlwidth=720`);
+              if (imgRes.ok) {
+                const idata = await imgRes.json();
+                for (const ip of Object.values(idata?.query?.pages || {})) {
+                  const info = ip?.imageinfo?.[0];
+                  if (!info || (info.width && info.width < 320) || (info.height && info.height < 220)) continue;
+                  const u = info.thumburl || info.url;
+                  if (u && isStrictMatch(ip.title || '')) pushUrl(u, info.sha1 || '');
+                }
+              }
+            }
+          }
+        }
+      } catch (_) {}
+
+      // 2) Wikimedia Commons direct bitmap search (strictly matching brand + model in filename)
+      if (results.length < 3) {
+        try {
+          const cq = encodeURIComponent(qStr + ' filetype:bitmap');
+          const cRes = await fetch(`https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrsearch=${cq}&gsrlimit=15&prop=imageinfo&iiprop=url|size|sha1&iiurlwidth=720`);
+          if (cRes.ok) {
+            const cd = await cRes.json();
+            const cPages = Object.values(cd?.query?.pages || {}).sort((a, b) => (a.index || 99) - (b.index || 99));
+            for (const pg of cPages) {
+              const info = pg?.imageinfo?.[0];
+              if (!info || (info.width && info.width < 320) || (info.height && info.height < 220)) continue;
+              const u = info.thumburl || info.url;
+              if (u && /\.(jpg|jpeg|png)/i.test(u) && isStrictMatch(pg.title || '')) pushUrl(u, info.sha1 || '');
+            }
+          }
+        } catch (_) {}
       }
 
+      // 3) Fallback Wikipedia search (only accept strictly matching titles!)
+      if (results.length < 2) {
+        try {
+          const sRes = await fetch(`https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrsearch=${encodeURIComponent(qStr)}&gsrlimit=6&prop=pageimages&piprop=thumbnail&pithumbsize=720`);
+          if (sRes.ok) {
+            const sd = await sRes.json();
+            const pages = Object.values(sd?.query?.pages || {}).sort((a, b) => (a.index || 99) - (b.index || 99));
+            for (const pg of pages) {
+              if (isStrictMatch(pg.title || '')) pushUrl(pg?.thumbnail?.source);
+            }
+          }
+        } catch (_) {}
+      }
+
+      const finalUnique = dedupeLuxUrls(results).slice(0, 3);
+      _luxGalDone.add(it.id);
+      if (finalUnique.length) {
+        LUX_GALLERY_CACHE[it.id] = finalUnique;
+        try { localStorage.setItem(LUX_GALLERY_KEY, JSON.stringify(LUX_GALLERY_CACHE)); } catch (_) {}
+      }
+      return finalUnique;
+    }
+
+    function setProdSlide(idx) {
+      _activeProdSlide = idx;
+      if (_activeProdModalId) openProductDetailModal(_activeProdModalId, true);
+    }
+
+    function openProductDetailModal(id, keepSlide = false) {
+      const it = LUXURY_ITEMS.find(x => x.id === id);
+      if (!it) return;
+      _activeProdModalId = id;
+      if (!keepSlide) _activeProdSlide = 0;
+      const owned = Array.isArray(STATE.ownedLuxuryIds) && STATE.ownedLuxuryIds.includes(id);
+      const pinned = Array.isArray(STATE.pinnedLuxuryIds) && STATE.pinnedLuxuryIds.includes(id);
+      const fb = makeLuxFallback(it.cat, it.brand);
+      const meta = getLuxuryMeta(it);
+      const rawGal = Array.isArray(LUX_GALLERY_CACHE[it.id]) && LUX_GALLERY_CACHE[it.id].length
+        ? LUX_GALLERY_CACHE[it.id]
+        : [LUX_PHOTO_CACHE[it.id] || fb];
+      const cachedGal = dedupeLuxUrls(rawGal);
+      if (!cachedGal.length) cachedGal.push(fb);
+      if (_activeProdSlide >= cachedGal.length) _activeProdSlide = 0;
+      if (_activeProdSlide < 0) _activeProdSlide = cachedGal.length - 1;
+      const mainImg = cachedGal[_activeProdSlide] || fb;
+      const wealth = Number(STATE.personalWealth || 0);
+      const canAfford = wealth >= it.price;
+      const angleLabels = ['Góc chính', 'Góc 2', 'Góc 3'];
+
+      openModal(`
+        <div class="bg-white text-slate-900 rounded-2xl overflow-hidden max-w-xl mx-auto">
+          <div class="flex items-center justify-between px-4 py-2.5 bg-slate-100 border-b border-slate-200">
+            <div class="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 truncate">
+              <span>🔒</span><span class="truncate">luxmarket.fc27.shop/san-pham/${it.id}</span>
+            </div>
+            <button onclick="closeModal()" class="w-7 h-7 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-700 font-black text-xs flex items-center justify-center">✕</button>
+          </div>
+
+          <div class="p-4 space-y-3.5 max-h-[80vh] overflow-y-auto">
+            <!-- Multi-angle gallery -->
+            <div class="relative rounded-2xl overflow-hidden bg-slate-100 border border-slate-200 aspect-[4/3]">
+              <img src="${mainImg}" alt="${it.name}" class="w-full h-full object-cover" onerror="this.onerror=null;this.src='${fb}'" />
+              <span class="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-full bg-white/95 shadow text-[10px] font-black text-slate-800 border border-slate-200">${meta.maker}</span>
+              <span class="absolute bottom-2.5 right-2.5 px-2.5 py-1 rounded-full bg-slate-900/75 text-white text-[10px] font-bold">${_activeProdSlide + 1} / ${cachedGal.length} • ${angleLabels[_activeProdSlide] || 'Ảnh thật'}</span>
+              ${cachedGal.length > 1 ? `
+                <button onclick="setProdSlide(${_activeProdSlide - 1})" class="absolute left-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/90 hover:bg-white shadow text-slate-900 font-black text-base flex items-center justify-center">‹</button>
+                <button onclick="setProdSlide(${_activeProdSlide + 1})" class="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/90 hover:bg-white shadow text-slate-900 font-black text-base flex items-center justify-center">›</button>
+              ` : ''}
+            </div>
+
+            <!-- Thumbnails row -->
+            <div class="flex items-center gap-2">
+              ${cachedGal.map((u, idx) => `
+                <button onclick="setProdSlide(${idx})" class="relative w-20 h-14 rounded-xl overflow-hidden border-2 transition ${idx === _activeProdSlide ? 'border-emerald-600 shadow-sm' : 'border-slate-200 opacity-75 hover:opacity-100'}">
+                  <img src="${u}" alt="Góc ${idx + 1}" class="w-full h-full object-cover" onerror="this.onerror=null;this.src='${fb}'" />
+                </button>
+              `).join('')}
+              ${cachedGal.length < 3 ? `<div class="text-[10px] text-slate-400 italic ml-1">${_luxGalDone.has(it.id) ? `✓ Đã lọc ${cachedGal.length} ảnh đúng tên mẫu` : 'Đang tìm thêm góc ảnh thật...'}</div>` : ''}
+            </div>
+
+            <!-- Title, rating & price -->
+            <div class="space-y-1">
+              <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">${meta.catLabel}</div>
+              <h3 class="text-lg font-black text-slate-900 leading-snug">${it.name}</h3>
+              <div class="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                <span class="font-bold text-amber-500">★ ${meta.rating}</span>
+                <span>(${meta.reviews} đánh giá VIP)</span>
+                <span>•</span>
+                <span>Xuất xứ: <b class="text-slate-700">${meta.origin}</b></span>
+              </div>
+              <div class="pt-1 flex items-baseline gap-2">
+                <span class="text-2xl font-black text-emerald-700">€${it.price.toFixed(2)}M</span>
+                <span class="text-[11px] text-slate-400">Số dư cá nhân: <b class="${canAfford ? 'text-emerald-700' : 'text-rose-600'}">€${wealth.toFixed(2)}M</b></span>
+              </div>
+            </div>
+
+            <!-- Seller description -->
+            <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">
+              <div class="text-xs font-black text-slate-800">📝 Giới thiệu từ người bán chính hãng</div>
+              <p class="text-xs text-slate-600 leading-relaxed">${meta.desc}</p>
+            </div>
+
+            <!-- Specifications table -->
+            <div class="rounded-2xl border border-slate-200 overflow-hidden text-xs">
+              <div class="grid grid-cols-2 px-3 py-2 bg-slate-100 border-b border-slate-200"><span class="text-slate-500">Công ty sản xuất</span><span class="font-bold text-slate-800 text-right">${meta.maker}</span></div>
+              <div class="grid grid-cols-2 px-3 py-2 border-b border-slate-200"><span class="text-slate-500">Xuất xứ</span><span class="font-bold text-slate-800 text-right">${meta.origin}</span></div>
+              <div class="grid grid-cols-2 px-3 py-2 bg-slate-50 border-b border-slate-200"><span class="text-slate-500">Tình trạng</span><span class="font-bold text-emerald-700 text-right">Mới 100% • Chính hãng</span></div>
+              <div class="grid grid-cols-2 px-3 py-2 border-b border-slate-200"><span class="text-slate-500">Bảo hành / Hậu mãi</span><span class="font-bold text-slate-800 text-right">${meta.warranty}</span></div>
+              <div class="grid grid-cols-2 px-3 py-2 bg-slate-50"><span class="text-slate-500">Quyền lợi game</span><span class="font-bold text-amber-700 text-right">+1 Tin tưởng BLĐ • Showroom</span></div>
+            </div>
+
+            <!-- Action buttons -->
+            <div class="flex flex-wrap gap-2 pt-1">
+              ${owned ? `
+                <button disabled class="flex-1 py-2.5 rounded-xl bg-emerald-100 text-emerald-800 border border-emerald-300 font-black text-xs">✅ Đã có trong bộ sưu tập</button>
+                <button onclick="togglePinLuxury('${it.id}');openProductDetailModal('${it.id}', true);" class="px-4 py-2.5 rounded-xl font-black text-xs border transition ${pinned ? 'bg-amber-400 text-slate-950 border-amber-400' : 'bg-slate-900 text-white border-slate-900 hover:bg-slate-800'}">${pinned ? '⭐ ĐANG KHOE BXH' : '📌 Ghim BXH'}</button>
+              ` : `
+                <button onclick="buyLuxuryItem('${it.id}');openProductDetailModal('${it.id}', true);" class="flex-1 py-3 rounded-xl font-black text-sm shadow transition ${canAfford ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : 'bg-slate-200 text-slate-500 cursor-not-allowed'}">${canAfford ? `🛒 Mua ngay — €${it.price.toFixed(2)}M` : `Chưa đủ tiền (cần €${it.price.toFixed(2)}M)`}</button>
+              `}
+            </div>
+          </div>
+        </div>
+      `);
+
+      // Lazy-fetch 2-3 real multi-angle photos in background and refresh modal if still open
+      if (!_luxGalDone.has(it.id) && (!LUX_GALLERY_CACHE[it.id] || LUX_GALLERY_CACHE[it.id].length < 2)) {
+        fetchProductGalleryPhotos(it).then(urls => {
+          if (_activeProdModalId === id && document.querySelector('#modal-root:not(.hidden)')) {
+            openProductDetailModal(id, true);
+          }
+        }).catch(() => {});
+      }
+    }
+
+    function viewShop() {
+      const wealth = Number(STATE.personalWealth || 0);
       return `
         <div class="space-y-4">
           <div class="rounded-2xl p-4 border border-amber-400/40 flex flex-wrap items-center justify-between gap-3" style="background: linear-gradient(135deg, #241905 0%, #101e26 55%, #0f1622 100%);">
             <div>
-              <h2 class="text-lg font-black text-amber-300">🛍️ Mua sắm & Đầu tư cá nhân</h2>
-              <p class="text-xs text-slate-300">Chi tiêu trực tiếp từ tiền lương HLV tích lũy (hoàn toàn tách riêng khỏi quỹ CLB).</p>
+              <h2 class="text-lg font-black text-amber-300">📜 Rút hợp đồng cầu thủ</h2>
+              <p class="text-xs text-slate-300">Dùng tiền lương HLV cá nhân để mở gói chuyển nhượng đặc biệt đưa ngôi sao về đội bóng.</p>
             </div>
             <div class="flex flex-wrap gap-2">
               <div class="px-3.5 py-2 rounded-xl bg-amber-500/15 border border-amber-400/45 text-right">
@@ -7972,76 +8327,150 @@
             </div>
           </div>
 
-          ${(() => {
-            const fx = getLuxuryFlexStats();
-            const pct = Math.min(100, Math.round((fx.count / Math.max(1, fx.total)) * 100));
-            return `
-            <div class="rounded-2xl p-3.5 bg-[#0e1a24] border border-amber-400/25 flex flex-wrap items-center justify-between gap-2">
-              <div class="flex-1 min-w-[180px]">
-                <div class="flex items-center justify-between text-xs mb-1.5">
-                  <span class="font-black text-amber-300">📊 Bộ sưu tập: Đã sở hữu ${fx.count}/${fx.total} món (${pct}%)</span>
-                  ${fx.badge ? `<span class="px-2 py-0.5 rounded-full bg-amber-400/15 border border-amber-400/40 text-amber-200 text-[10px] font-black">${fx.badge}</span>` : ''}
-                </div>
-                <div class="w-full h-2.5 rounded-full bg-slate-800 overflow-hidden"><div class="h-full bg-gradient-to-r from-amber-400 via-yellow-300 to-fc-lime rounded-full transition-all" style="width:${pct}%;"></div></div>
-              </div>
-              <div class="text-right text-[11px] text-slate-300">
-                <div>Tổng chi: <b class="text-amber-300">€${fx.totalSpent.toFixed(1)}M</b></div>
-                ${fx.topName ? `<div class="truncate max-w-[170px] text-[10px] text-slate-400">Đỉnh nhất: ${fx.topName}</div>` : ''}
-              </div>
-            </div>`;
-          })()}
-          <div class="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-[#0e1a24] border border-white/10">
-            <button onclick="_shopSection='personal';render();" class="py-2.5 rounded-xl text-xs sm:text-sm font-black transition ${_shopSection==='personal' ? 'bg-amber-400 text-slate-950 shadow' : 'text-slate-300 hover:text-white'}">👑 Cá nhân (${LUXURY_ITEMS.length} món)</button>
-            <button onclick="_shopSection='team';render();" class="py-2.5 rounded-xl text-xs sm:text-sm font-black transition ${_shopSection==='team' ? 'bg-fc-lime text-slate-950 shadow' : 'text-slate-300 hover:text-white'}">⚽ Đội bóng (${CONTRACT_PACKS.length} gói hợp đồng)</button>
+          <div class="p-3 rounded-xl bg-emerald-950/35 border border-emerald-400/30 text-xs text-emerald-200">
+            💡 Mỗi gói hợp đồng sẽ <b>rút ngẫu nhiên 1 cầu thủ còn đang thi đấu tại CLB khác</b> đúng mức OVR tương ứng (không bao gồm Huyền thoại đã giải nghệ), tạo sẵn <b>Hợp đồng chuyển nhượng đặc biệt</b> để bạn đặt bút ký tên đưa thẳng về đội mình!
           </div>
 
-          ${_shopSection === 'personal' ? `
-            <div class="flex flex-wrap gap-1.5">
-              ${cats.map(([id, lbl]) => `
-                <button onclick="_shopLuxCat='${id}';render();" class="px-3 py-1.5 rounded-xl text-[11px] font-black border transition ${_shopLuxCat===id ? 'bg-amber-400 text-slate-950 border-amber-400' : 'bg-[#13222d] text-slate-300 border-white/10 hover:border-amber-400/50'}">${lbl}</button>
-              `).join('')}
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            ${CONTRACT_PACKS.map(pk => `
+              <div class="rounded-2xl p-4 bg-gradient-to-br ${pk.grad} border ${pk.border} flex flex-col justify-between gap-3 shadow-lg">
+                <div>
+                  <div class="inline-flex items-center px-2.5 py-1 rounded-lg bg-slate-950/70 border border-white/15 text-amber-300 font-black text-lg">${pk.badge}</div>
+                  <div class="text-sm font-black text-white mt-2">${pk.title}</div>
+                  <div class="text-[11px] text-slate-300 mt-0.5">${pk.sub}</div>
+                </div>
+                <div class="space-y-2">
+                  <div class="text-base font-black text-fc-lime">€${pk.price.toFixed(1)}M <span class="text-[10px] font-bold text-slate-300">(tiền túi)</span></div>
+                  <button onclick="openContractPack('${pk.id}')" class="w-full py-2 rounded-xl bg-amber-400 hover:brightness-110 text-slate-950 font-black text-xs shadow">📜 Mở hợp đồng</button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function viewBrowser() {
+      const wealth = Number(STATE.personalWealth || 0);
+      const ownedSet = new Set(Array.isArray(STATE.ownedLuxuryIds) ? STATE.ownedLuxuryIds : []);
+      const cats = [
+        ['watch', '⌚ Đồng hồ'],
+        ['car', '🏎️ Siêu xe'],
+        ['house', '🏰 Biệt thự'],
+        ['aircraft', '✈️ Phi cơ'],
+        ['other', '💎 Endgame'],
+        ['owned', `✅ Đã mua (${ownedSet.size})`],
+        ['showroom', `🏛️ Showroom (${(Array.isArray(STATE.pinnedLuxuryIds)?STATE.pinnedLuxuryIds:[]).length}/2)`]
+      ];
+      const filteredLux = LUXURY_ITEMS.filter(it => {
+        const matchCat = _shopLuxCat === 'showroom' ? (Array.isArray(STATE.pinnedLuxuryIds) && STATE.pinnedLuxuryIds.includes(it.id)) : (_shopLuxCat === 'owned' ? ownedSet.has(it.id) : it.cat === _shopLuxCat);
+        const q = _shopSearch.trim().toLowerCase();
+        const matchQ = !q || it.name.toLowerCase().includes(q) || it.brand.toLowerCase().includes(q);
+        return matchCat && matchQ;
+      });
+      if (!_browserNotFound) {
+        queueLuxPhotos(filteredLux.slice(0, 90));
+      }
+      const fx = getLuxuryFlexStats();
+      const pct = Math.min(100, Math.round((fx.count / Math.max(1, fx.total)) * 100));
+
+      return `
+        <div class="rounded-2xl overflow-hidden border border-slate-300/70 shadow-2xl bg-white text-slate-900">
+          <!-- Simulated Browser Chrome -->
+          <div class="bg-slate-200 px-3 py-2 flex items-center gap-2 border-b border-slate-300">
+            <div class="hidden sm:flex items-center gap-1.5 mr-1">
+              <span class="w-2.5 h-2.5 rounded-full bg-rose-400"></span>
+              <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
             </div>
-            <input type="text" value="${_shopSearch}" placeholder="🔍 Tìm đồng hồ, hãng xe (Ferrari, Bugatti, Porsche...), biệt thự..." oninput="_shopSearch=this.value;render();" class="w-full px-4 py-2.5 rounded-xl bg-[#0e1a24] border border-white/10 text-sm text-white focus:outline-none focus:border-amber-400" />
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              ${filteredLux.map(it => {
-                const owned = ownedSet.has(it.id);
-                const fb = makeLuxFallback(it.cat, it.brand);
-                const photo = LUX_PHOTO_CACHE[it.id] || fb;
-                return `
-                  <div class="rounded-2xl overflow-hidden bg-[#12202b] border ${owned ? 'border-emerald-400/60' : 'border-white/10'} flex flex-col">
-                    <div class="relative h-40 bg-slate-950 overflow-hidden">
-                      <img data-luxid="${it.id}" src="${photo}" alt="${it.name}" class="w-full h-full object-cover" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='${fb}'" />
-                      <span class="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-slate-950/80 border border-white/15 text-[10px] font-black text-amber-300">${it.brand}</span>
-                      ${owned ? `<button onclick="togglePinLuxury('${it.id}')" class="absolute top-2 right-2 px-2 py-0.5 rounded-full text-[10px] font-black border transition ${(Array.isArray(STATE.pinnedLuxuryIds)&&STATE.pinnedLuxuryIds.includes(it.id)) ? 'bg-amber-400 text-slate-950 border-amber-300' : 'bg-slate-950/80 text-emerald-300 border-emerald-400/50 hover:bg-amber-400 hover:text-slate-950'}">${(Array.isArray(STATE.pinnedLuxuryIds)&&STATE.pinnedLuxuryIds.includes(it.id)) ? '⭐ ĐANG KHOE BXH' : '📌 Ghim BXH'}</button>` : ''}
-                    </div>
-                    <div class="p-3.5 flex-1 flex flex-col justify-between gap-2.5">
-                      <div>
-                        <div class="text-sm font-black text-white leading-snug">${it.name}</div>
-                        <div class="text-base font-black text-amber-300 mt-1">€${it.price.toFixed(2)}M</div>
-                      </div>
-                      <button onclick="buyLuxuryItem('${it.id}')" ${owned ? 'disabled' : ''} class="w-full py-2 rounded-xl text-xs font-black transition ${owned ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-400/30 cursor-default' : 'bg-amber-400 hover:brightness-110 text-slate-950'}">${owned ? 'Đã có trong bộ sưu tập' : 'Mua ngay'}</button>
-                    </div>
-                  </div>`;
-              }).join('') || `<div class="col-span-full p-8 text-center rounded-2xl bg-[#12202b] border border-white/10 text-xs text-slate-400">${_shopLuxCat === 'showroom' ? 'Bạn chưa ghim món đồ nào lên Showroom. Hãy qua tab Đã mua và bấm nút 📌 Ghim BXH (tối đa 2 món) để khoe ngay trên BXH Online!' : (_shopLuxCat === 'owned' ? 'Bạn chưa mua món đồ nào. Chọn mục Đồng hồ, Siêu xe hoặc Biệt thự để bắt đầu!' : 'Không tìm thấy món đồ khớp từ khóa.')}</div>`}
+            <button onclick="navigateBrowser('luxmarket.fc27.shop')" title="Trang chủ LuxMarket" class="w-7 h-7 rounded-lg bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-xs font-black flex items-center justify-center shrink-0">🏠</button>
+            <form onsubmit="event.preventDefault();navigateBrowser(this.url.value);" class="flex-1 flex items-center gap-1.5 min-w-0">
+              <div class="flex-1 flex items-center gap-1.5 bg-white border border-slate-300 rounded-full px-3 py-1.5 min-w-0">
+                <span class="text-xs text-emerald-600 shrink-0">${_browserNotFound ? '⚠️' : '🔒'}</span>
+                <input name="url" type="text" value="${_browserUrl}" placeholder="Nhập tên trang web (vd: luxmarket.fc27.shop)" class="w-full text-xs text-slate-800 bg-transparent focus:outline-none truncate" />
+              </div>
+              <button type="submit" class="px-3 py-1.5 rounded-full bg-slate-800 hover:bg-slate-900 text-white text-[11px] font-bold shrink-0">Đi</button>
+            </form>
+          </div>
+
+          ${_browserNotFound ? `
+            <div class="min-h-[380px] flex flex-col items-center justify-center p-8 text-center bg-white">
+              <div class="text-5xl mb-3">🌐</div>
+              <h3 class="text-lg font-black text-slate-800">Không thể truy cập trang web này</h3>
+              <p class="text-xs text-slate-500 mt-1.5 max-w-sm">Địa chỉ <b>${_browserLastQuery || _browserUrl}</b> không tồn tại trong trình duyệt nội bộ FC 27. Hiện chỉ hỗ trợ sàn thương mại <b>luxmarket.fc27.shop</b>.</p>
+              <div class="text-[10px] text-slate-400 mt-2 font-mono">ERR_NAME_NOT_RESOLVED</div>
+              <button onclick="navigateBrowser('luxmarket.fc27.shop')" class="mt-5 px-5 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow">Quay lại LuxMarket</button>
             </div>
           ` : `
-            <div class="p-3 rounded-xl bg-emerald-950/35 border border-emerald-400/30 text-xs text-emerald-200">
-              💡 Mỗi gói hợp đồng sẽ <b>rút ngẫu nhiên 1 cầu thủ còn đang thi đấu tại CLB khác</b> đúng mức OVR tương ứng (không bao gồm Huyền thoại đã giải nghệ), tạo sẵn <b>Hợp đồng chuyển nhượng đặc biệt</b> để bạn đặt bút ký tên đưa thẳng về đội mình!
-            </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              ${CONTRACT_PACKS.map(pk => `
-                <div class="rounded-2xl p-4 bg-gradient-to-br ${pk.grad} border ${pk.border} flex flex-col justify-between gap-3 shadow-lg">
-                  <div>
-                    <div class="inline-flex items-center px-2.5 py-1 rounded-lg bg-slate-950/70 border border-white/15 text-amber-300 font-black text-lg">${pk.badge}</div>
-                    <div class="text-sm font-black text-white mt-2">${pk.title}</div>
-                    <div class="text-[11px] text-slate-300 mt-0.5">${pk.sub}</div>
+            <!-- White E-Commerce Storefront -->
+            <div class="bg-white p-3 sm:p-4 space-y-3">
+              <!-- Store Header -->
+              <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-200">
+                <div>
+                  <div class="flex items-center gap-1.5">
+                    <span class="px-2 py-0.5 rounded-md bg-slate-900 text-amber-300 font-black text-[10px] tracking-wider">LUX</span>
+                    <span class="text-base font-black text-slate-900 tracking-tight">LuxMarket</span>
+                    <span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 font-bold">Chính hãng</span>
                   </div>
-                  <div class="space-y-2">
-                    <div class="text-base font-black text-fc-lime">€${pk.price.toFixed(1)}M <span class="text-[10px] font-bold text-slate-300">(tiền túi)</span></div>
-                    <button onclick="openContractPack('${pk.id}')" class="w-full py-2 rounded-xl bg-amber-400 hover:brightness-110 text-slate-950 font-black text-xs shadow">📜 Mở hợp đồng</button>
-                  </div>
+                  <div class="text-[10px] text-slate-500 mt-0.5">Sàn hàng xa xỉ toàn cầu • Bộ sưu tập: <b>${fx.count}/${fx.total}</b> (${pct}%)</div>
                 </div>
-              `).join('')}
+                <div class="px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-300 text-right">
+                  <div class="text-[9px] font-bold text-amber-700 uppercase">Tiền cá nhân</div>
+                  <div class="text-sm font-black text-amber-800">€${wealth.toFixed(2)}M</div>
+                </div>
+              </div>
+
+              <!-- Slim collection progress -->
+              <div class="w-full h-1.5 rounded-full bg-slate-200 overflow-hidden">
+                <div class="h-full bg-gradient-to-r from-emerald-500 to-amber-400 rounded-full transition-all" style="width:${pct}%;"></div>
+              </div>
+
+              <!-- Search inside store -->
+              <div class="flex items-center gap-2 bg-slate-100 border border-slate-200 rounded-xl px-3 py-2">
+                <span class="text-slate-400 text-xs">🔍</span>
+                <input type="text" value="${_shopSearch}" placeholder="Tìm Rolex, Ferrari, Bugatti, biệt thự, chuyên cơ..." oninput="_shopSearch=this.value;render();" class="w-full text-xs text-slate-800 bg-transparent focus:outline-none" />
+                ${_shopSearch ? `<button onclick="_shopSearch='';render();" class="text-slate-400 hover:text-slate-700 text-xs font-black">✕</button>` : ''}
+              </div>
+
+              <!-- Category tabs -->
+              <div class="flex gap-1.5 overflow-x-auto pb-1">
+                ${cats.map(([id, lbl]) => `
+                  <button onclick="_shopLuxCat='${id}';render();" class="whitespace-nowrap px-3 py-1.5 rounded-full text-[11px] font-bold border transition ${_shopLuxCat===id ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'}">${lbl}</button>
+                `).join('')}
+              </div>
+
+              <!-- 2-column mobile-friendly product grid -->
+              <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
+                ${filteredLux.map(it => {
+                  const owned = ownedSet.has(it.id);
+                  const pinned = Array.isArray(STATE.pinnedLuxuryIds) && STATE.pinnedLuxuryIds.includes(it.id);
+                  const fb = makeLuxFallback(it.cat, it.brand);
+                  const photo = LUX_PHOTO_CACHE[it.id] || fb;
+                  const meta = getLuxuryMeta(it);
+                  return `
+                    <div class="rounded-xl overflow-hidden bg-white border ${owned ? 'border-emerald-400 ring-1 ring-emerald-200' : 'border-slate-200 hover:border-slate-400'} shadow-sm flex flex-col transition">
+                      <button onclick="openProductDetailModal('${it.id}')" class="relative aspect-[4/3] w-full bg-slate-100 overflow-hidden text-left block">
+                        <img data-luxid="${it.id}" src="${photo}" alt="${it.name}" class="w-full h-full object-cover" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='${fb}'" />
+                        ${owned ? `<span class="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[9px] font-black">${pinned ? '⭐ BXH' : '✓ Đã mua'}</span>` : ''}
+                      </button>
+                      <div class="p-2.5 flex-1 flex flex-col justify-between gap-1.5">
+                        <button onclick="openProductDetailModal('${it.id}')" class="text-left block">
+                          <div class="text-[9px] font-bold text-slate-400 uppercase truncate">${meta.maker}</div>
+                          <div class="text-[11px] font-extrabold text-slate-900 leading-tight line-clamp-2 mt-0.5 min-h-[28px]">${it.name}</div>
+                          <div class="text-[9px] text-amber-500 font-bold mt-0.5">★ ${meta.rating} <span class="text-slate-400 font-normal">(${meta.reviews})</span></div>
+                        </button>
+                        <div class="space-y-1.5">
+                          <div class="text-xs font-black text-emerald-700">€${it.price.toFixed(2)}M</div>
+                          ${owned ? `
+                            <button onclick="togglePinLuxury('${it.id}')" class="w-full py-1.5 rounded-lg text-[10px] font-black border transition ${pinned ? 'bg-amber-400 text-slate-950 border-amber-400' : 'bg-slate-100 text-slate-700 border-slate-300 hover:bg-amber-100'}">${pinned ? '⭐ Đang khoe' : '📌 Ghim BXH'}</button>
+                          ` : `
+                            <button onclick="buyLuxuryItem('${it.id}')" class="w-full py-1.5 rounded-lg bg-slate-900 hover:bg-emerald-700 text-white text-[10px] font-black transition">Mua ngay</button>
+                          `}
+                        </div>
+                      </div>
+                    </div>`;
+                }).join('') || `<div class="col-span-full p-8 text-center rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-500">${_shopLuxCat === 'showroom' ? 'Bạn chưa ghim món đồ nào lên Showroom. Hãy qua tab Đã mua và bấm 📌 Ghim BXH (tối đa 2 món) để khoe ngay trên BXH Online!' : (_shopLuxCat === 'owned' ? 'Bạn chưa mua món đồ nào. Chọn mục Đồng hồ, Siêu xe hoặc Biệt thự để bắt đầu!' : 'Không tìm thấy sản phẩm khớp từ khóa.')}</div>`}
+              </div>
             </div>
           `}
         </div>
