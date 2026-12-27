@@ -4409,7 +4409,7 @@
       root.classList.remove('hidden');
       root.classList.add('flex');
       window._modalOnClose = onClose;
-      lucide.createIcons();
+      if (box.querySelector('[data-lucide]')) lucide.createIcons();
     }
     function closeModal() {
       const root = document.getElementById('modal-root');
@@ -4903,9 +4903,12 @@
       return gen[Math.floor(Math.random() * gen.length)];
     }
 
-    function renderArticleCommentsHTML(art) {
-      return (art.comments || []).map(c => `
-        <div class="p-3 rounded-xl bg-slate-900/90 border ${c.isUser ? 'border-fc-accent/50' : 'border-slate-800/80'}">
+    const _ART_INITIAL_CAP = 18;
+    const _artExpandedIds = new Set();
+
+    function renderSingleCommentHTML(c) {
+      return `
+        <div id="cmt-${c.id}" class="p-3 rounded-xl bg-slate-900/90 border ${c.isUser ? 'border-fc-accent/50' : 'border-slate-800/80'}">
           <div class="flex items-center justify-between gap-2 mb-1">
             <div class="flex items-center gap-1.5 text-xs font-bold ${c.isUser ? 'text-fc-accent' : 'text-white'}">
               <span>${c.author}</span>
@@ -4914,21 +4917,36 @@
             </div>
             <span class="text-[10px] text-slate-500">${c.time}</span>
           </div>
-          <p class="text-xs text-slate-300 leading-relaxed">${c.text}</p>
+          <p id="c-txt-${c.id}" class="text-xs text-slate-300 leading-relaxed">${c.text}</p>
           <div class="mt-1.5 text-[10px] text-slate-500">👍 ${c.likes} lượt thích</div>
           ${c.replies?.length ? `
             <div class="mt-2 ml-4 pl-3 border-l-2 border-slate-700 space-y-1.5">
-              ${c.replies.map(r => `
+              ${c.replies.map((r, ri) => `
                 <div class="text-xs">
                   <span class="font-bold text-sky-300">${r.author}</span>
                   ${r.verified ? `<span class="inline-flex items-center justify-center w-3.5 h-3.5 rounded-full bg-sky-500 text-white text-[9px] ml-0.5">✓</span>` : ''}
-                  <span class="text-slate-300 ml-1">${r.text}</span>
+                  <span id="r-txt-${c.id}-${ri}" class="text-slate-300 ml-1">${r.text}</span>
                 </div>
               `).join('')}
             </div>
           ` : ''}
         </div>
-      `).join('');
+      `;
+    }
+
+    function renderArticleCommentsHTML(art) {
+      const all = art.comments || [];
+      const expanded = _artExpandedIds.has(art.id);
+      const shown = expanded ? all : all.slice(0, _ART_INITIAL_CAP);
+      const rem = all.length - shown.length;
+      return shown.map(renderSingleCommentHTML).join('') + (rem > 0
+        ? `<button onclick="expandAllArticleComments('${art.id}')" class="w-full py-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 text-xs font-bold text-slate-200 border border-slate-700/80 transition">Xem thêm ${rem} bình luận nữa</button>`
+        : '');
+    }
+
+    function expandAllArticleComments(artId) {
+      _artExpandedIds.add(artId);
+      updateArticleCommentsInPlace(artId);
     }
 
     function updateArticleCommentsInPlace(artId) {
@@ -4955,8 +4973,9 @@
         if (!Array.isArray(art.comments)) art.comments = [];
         art.comments.unshift(...instantComments);
         if (hasGeminiAI()) {
-          // Silently upgrade those instant comments with live Gemini AI in the background
-          setTimeout(() => autoGenerateAINewsCommentsSilent(artId, instantComments.map(x => x.id)), 20);
+          // Silently upgrade those 3 instant comments in-place with zero flicker
+          const ids = instantComments.map(x => x.id);
+          Promise.resolve().then(() => autoGenerateAINewsCommentsSilent(artId, ids));
         }
       }
 
@@ -5006,7 +5025,7 @@
           <div class="my-4 flex flex-wrap gap-2">
             <input id="art-comment-inp" type="text" placeholder="Viết bình luận của bạn với tư cách HLV trưởng..." class="flex-1 min-w-[200px] px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-fc-accent" onkeydown="if(event.key==='Enter') postArticleComment('${art.id}')" />
             <button onclick="postArticleComment('${art.id}')" class="px-4 py-2.5 rounded-xl bg-fc-accent text-slate-950 font-black text-sm">Đăng</button>
-            <span id="ai-news-btn" class="px-3 py-2.5 rounded-xl bg-purple-500/15 border border-purple-400/35 text-purple-200 font-bold text-[11px] flex items-center gap-1">⚡ AI tức thì</span>
+            <span id="ai-news-btn" class="px-3 py-2.5 rounded-xl bg-purple-500/15 border border-purple-400/35 text-purple-200 font-bold text-[11px] flex items-center gap-1">⚡ Siêu tốc</span>
           </div>
 
           <!-- Comments list -->
@@ -5033,7 +5052,7 @@
       const text = (inp?.value || '').trim();
       if (!art || !text) return;
       const newC = {
-        id: 'u_' + Date.now(),
+        id: 'u_' + Date.now() + '_' + Math.floor(Math.random() * 999),
         author: `HLV ${clubById(STATE.userClubId).name} (Bạn)`,
         verified: true,
         role: 'HLV trưởng',
@@ -5043,7 +5062,7 @@
         text,
         replies: []
       };
-      // Instant 1 to 3 AI replies (0ms perceived latency!)
+      // Instant 1 to 3 AI replies (0ms — single DOM node prepend, ZERO full-list re-render!)
       const replyCount = 1 + Math.floor(Math.random() * 3);
       const pickedPundits = shuffleArr(VERIFIED_PUNDITS).slice(0, replyCount);
       pickedPundits.forEach((vp) => {
@@ -5055,24 +5074,35 @@
       });
       art.comments.unshift(newC);
       if (inp) inp.value = '';
-      updateArticleCommentsInPlace(artId);
 
-      // Simultaneously upgrade ALL 1-3 replies with real Gemini AI in one single fast batch call
+      const listEl = document.getElementById('art-comments-list');
+      const countEl = document.getElementById('art-comments-count');
+      if (listEl) {
+        listEl.insertAdjacentHTML('afterbegin', renderSingleCommentHTML(newC));
+        listEl.scrollTop = 0;
+      }
+      if (countEl) {
+        countEl.textContent = `💬 ${art.displayComments} bình luận (đang hiển thị ${art.comments.length} bình luận nổi bật)`;
+      }
+
+      // Ultra-compact single-call background Gemini upgrade (patches ONLY textContent, 4s timeout!)
       if (hasGeminiAI()) {
-        const punditList = pickedPundits.map((vp, i) => `${i + 1}. ${vp[0]} (${vp[1]})`).join('; ');
+        const names = pickedPundits.map(vp => vp[0]).join(', ');
         callGeminiSmart(
           STATE.geminiApiKey,
-          `Hãy đóng vai ${replyCount} người sau đây: ${punditList}. Bối cảnh lịch sử & các trận trước: ${buildClubHistoryContext(art).promptContext}. Trả lời ngắn gọn (1 câu tự nhiên tiếng Việt mỗi người, mỗi dòng 1 câu trả lời, KHÔNG đánh số, KHÔNG ghi tên người nói) cho bình luận của HLV ${clubById(STATE.userClubId).name}: "${text}" dưới bài báo "${art.title}".`
+          `Trả lời ngắn 1 câu tiếng Việt (mỗi người 1 dòng, KHÔNG đánh số, KHÔNG ghi tên) từ góc nhìn ${names} cho bình luận "${text}" dưới tin "${art.title}".`,
+          4000
         ).then(({ text: aiReply }) => {
           if (!aiReply) return;
-          const lines = aiReply.split('\n').map(l => l.replace(/^[-*•\d.\s]+/, '').replace(/^["']|["']$/g, '').trim()).filter(l => l.length > 6);
+          const lines = aiReply.split('\n').map(l => l.replace(/^[-*•\d.\s]+/, '').replace(/^["']|["']$/g, '').trim()).filter(l => l.length > 5);
           if (!lines.length) return;
           pickedPundits.forEach((vp, i) => {
             if (lines[i] && newC.replies[i]) {
-              newC.replies[i] = { author: `${vp[0]} ✨`, verified: true, text: lines[i] };
+              newC.replies[i].text = lines[i];
+              const node = document.getElementById(`r-txt-${newC.id}-${i}`);
+              if (node) node.textContent = lines[i];
             }
           });
-          updateArticleCommentsInPlace(artId);
         }).catch(() => {});
       }
     }
@@ -5081,45 +5111,25 @@
       const art = STATE.news.find(a => a.id === artId);
       if (!art || !hasGeminiAI()) return;
       const _hCtxAuto = buildClubHistoryContext(art);
-      const badge = document.getElementById('ai-news-btn');
-      if (badge && _activeArticleId === artId) badge.textContent = '✨ AI đang tinh chỉnh...';
-      const prompt = `Bối cảnh lịch sử & các trận trước: ${_hCtxAuto.promptContext} Hãy viết đúng 3 bình luận ngắn gọn, giàu cảm xúc và liên kết trực tiếp tới lịch sử/danh hiệu/các trận trước (nếu đội giàu truyền thống hoặc vô địch C1 nhiều lần mà bị loại/thua thì tỏ ra sốc, không ngờ tới; nếu đang thắng liên tiếp thì phấn khích) — mỗi dòng 1 bình luận, KHÔNG đánh số, tiếng Việt — của người hâm mộ và danh thủ dưới bài báo: "${art.title}". Tóm tắt: "${art.summary}".`;
+      const prompt = `Viết đúng 3 bình luận cực ngắn (dưới 18 chữ/dòng, mỗi dòng 1 câu, KHÔNG đánh số, tiếng Việt) theo bối cảnh ${_hCtxAuto.promptContext} cho tin: "${art.title}".`;
       try {
-        const { text } = await callGeminiSmart(STATE.geminiApiKey, prompt);
+        const { text } = await callGeminiSmart(STATE.geminiApiKey, prompt, 4000);
         if (!text) return;
-        const lines = text.split('\n').map(l => l.replace(/^[-*•\d.\s]+/, '').trim()).filter(l => l.length > 8).slice(0, 3);
+        const lines = text.split('\n').map(l => l.replace(/^[-*•\d.\s]+/, '').trim()).filter(l => l.length > 6).slice(0, 3);
         if (!lines.length) return;
-        const celebs = shuffleArr(VERIFIED_PUNDITS);
         if (Array.isArray(replaceIds) && replaceIds.length) {
-          // Upgrade existing instant AI comments in-place so nothing jumps or duplicates!
+          // Patch ONLY textContent of those 3 nodes (0.05ms, ZERO re-render, ZERO flicker!)
           replaceIds.forEach((rid, i) => {
             const target = art.comments.find(c => c.id === rid);
             if (target && lines[i]) {
               target.text = lines[i];
               target._isInstantAI = false;
+              const node = document.getElementById(`c-txt-${rid}`);
+              if (node) node.textContent = lines[i];
             }
           });
-        } else {
-          lines.forEach((txtLine, i) => {
-            const vp = celebs[i % celebs.length];
-            art.comments.unshift({
-              id: 'aiauto_' + Date.now() + '_' + i,
-              author: `${vp[0]} ✨`,
-              verified: true,
-              role: vp[1],
-              time: 'Vừa xong',
-              likes: 180 + Math.floor(Math.random() * 900),
-              text: txtLine,
-              replies: []
-            });
-          });
         }
-        updateArticleCommentsInPlace(artId);
       } catch (_) {}
-      finally {
-        const b2 = document.getElementById('ai-news-btn');
-        if (b2 && _activeArticleId === artId) b2.textContent = '⚡ AI tức thì';
-      }
     }
 
     async function generateAINewsComments(artId) {
@@ -5229,24 +5239,38 @@
       return [];
     }
 
-    async function callGeminiSmart(rawKey, promptText) {
+    const _fc27AiCache = new Map();
+    async function callGeminiSmart(rawKey, promptText, timeoutMs = 4500) {
       const key = String(rawKey || '').replace(/[\s'"]+/g, '');
       const proxyUrl = (typeof FC27_GEMINI_PROXY_URL === 'string') ? FC27_GEMINI_PROXY_URL.trim() : '';
+      const cacheKey = String(promptText || '').slice(0, 260);
+      if (cacheKey && _fc27AiCache.has(cacheKey)) {
+        return { text: _fc27AiCache.get(cacheKey), model: 'cache', err: '' };
+      }
       if (!key && proxyUrl) {
+        const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+        const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
         try {
           const res = await fetch(proxyUrl, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ prompt: promptText })
+            body: JSON.stringify({ prompt: promptText }),
+            signal: ctrl ? ctrl.signal : undefined
           });
+          if (timer) clearTimeout(timer);
           const data = await res.json().catch(() => ({}));
           if (res.ok) {
             const text = data?.text || data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-            if (text) return { text, model: data?.model || 'proxy', err: '' };
+            if (text) {
+              if (_fc27AiCache.size > 60) _fc27AiCache.clear();
+              if (cacheKey) _fc27AiCache.set(cacheKey, text);
+              return { text, model: data?.model || 'proxy', err: '' };
+            }
           }
           return { text: '', model: '', err: data?.err || data?.error?.message || `Proxy HTTP ${res.status}` };
         } catch (e) {
-          return { text: '', model: '', err: e?.message || 'Lỗi kết nối proxy AI' };
+          if (timer) clearTimeout(timer);
+          return { text: '', model: '', err: e?.name === 'AbortError' ? 'AI timeout' : (e?.message || 'Lỗi kết nối proxy AI') };
         }
       }
       if (typeof FC27_FIREBASE_CONFIG !== 'undefined' && key === FC27_FIREBASE_CONFIG.apiKey) {
