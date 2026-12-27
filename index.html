@@ -6107,22 +6107,37 @@
           <div class="glass rounded-2xl p-4 border border-slate-800">
             <h3 class="font-bold text-sm text-white mb-3">Danh sách trận đấu mùa giải</h3>
             <div class="space-y-2 max-h-[420px] overflow-y-auto pr-1">
-              ${STATE.schedule.map(m => {
-                const isNext = next && m === next;
-                const h = clubById(m.home), a = clubById(m.away);
-                return `<div class="p-3 rounded-xl border flex flex-wrap items-center justify-between gap-2 text-xs ${m.played ? 'bg-slate-900/60 border-slate-800 opacity-75' : isNext ? 'bg-fc-accent/10 border-fc-accent/60' : 'bg-slate-900/90 border-slate-800'}">
-                  <div class="flex items-center gap-3">
-                    <span class="font-bold text-slate-400 w-24">${formatGameDate(m.day)}</span>
-                    <span class="px-2 py-0.5 rounded bg-slate-800 text-[10px] font-bold">${m.comp}</span>
-                  </div>
-                  <div class="flex items-center gap-2 font-bold">
-                    ${clubLogoImg(h,'w-5 h-5')}<span>${h.abbr}</span>
-                    <span class="px-2 py-0.5 rounded bg-slate-950 font-black ${m.played ? 'text-fc-accent' : 'text-slate-400'}">${m.played ? `${m.hg} - ${m.ag}` : 'VS'}</span>
-                    <span>${a.abbr}</span>${clubLogoImg(a,'w-5 h-5')}
-                    ${m.penH !== null && m.penH !== undefined ? `<span class="text-amber-300 font-black">(Pen ${m.penH}-${m.penA})</span>` : ''}
-                  </div>
-                </div>`;
-              }).join('')}
+              ${(() => {
+                const isKnockoutComp = (m) => {
+                  const ct = String(m.compType || '').toLowerCase();
+                  const cl = String(m.comp || '').toLowerCase();
+                  if (ct && ct !== 'league') return true;
+                  return /champions league|\bc1\b|\bc2\b|\bc3\b|europa|conference|tứ kết|bán kết|chung kết|vòng 1\/8|vòng 16|play-off|knock|lượt 1|lượt 2|cup|cúp|siêu cúp|community|club world|cwc|supercup|copa|dfb|pokal|coupe|coppa|fa cup|carabao/i.test(cl);
+                };
+                let hiddenKO = 0;
+                const visible = STATE.schedule.filter(m => {
+                  const isNext = next && m === next;
+                  if (m.played || isNext) return true;
+                  if (isKnockoutComp(m)) { hiddenKO++; return false; }
+                  return true;
+                });
+                return visible.map(m => {
+                  const isNext = next && m === next;
+                  const h = clubById(m.home), a = clubById(m.away);
+                  return `<div class="p-3 rounded-xl border flex flex-wrap items-center justify-between gap-2 text-xs ${m.played ? 'bg-slate-900/60 border-slate-800 opacity-75' : isNext ? 'bg-fc-accent/10 border-fc-accent/60' : 'bg-slate-900/90 border-slate-800'}">
+                    <div class="flex items-center gap-3">
+                      <span class="font-bold text-slate-400 w-24">${formatGameDate(m.day)}</span>
+                      <span class="px-2 py-0.5 rounded bg-slate-800 text-[10px] font-bold">${m.comp}</span>
+                    </div>
+                    <div class="flex items-center gap-2 font-bold">
+                      ${clubLogoImg(h,'w-5 h-5')}<span>${h.abbr}</span>
+                      <span class="px-2 py-0.5 rounded bg-slate-950 font-black ${m.played ? 'text-fc-accent' : 'text-slate-400'}">${m.played ? `${m.hg} - ${m.ag}` : 'VS'}</span>
+                      <span>${a.abbr}</span>${clubLogoImg(a,'w-5 h-5')}
+                      ${m.penH !== null && m.penH !== undefined ? `<span class="text-amber-300 font-black">(Pen ${m.penH}-${m.penA})</span>` : ''}
+                    </div>
+                  </div>`;
+                }).join('') + (hiddenKO > 0 ? `<div class="p-3 rounded-xl border border-amber-400/25 bg-amber-950/20 text-[11px] text-amber-200/90 text-center">🔒 Đang ẩn <b>${hiddenKO}</b> trận vòng cúp / knock-out (tứ kết, bán kết, chung kết...) để không lộ trước kết quả — chỉ hiện khi bạn thực sự bước vào trận đó!</div>` : '');
+              })()}
             </div>
           </div>
 
