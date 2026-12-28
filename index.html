@@ -2879,8 +2879,15 @@
         });
       }
       STATE.totalMatches++;
-      if (Math.random() < 0.22 && !STATE._pendingDrama) {
-        STATE._pendingDrama = buildLockerDramaEvent();
+      if (!STATE._pendingDrama) {
+        const expPlayer = pickExpiringContractPlayer();
+        if (expPlayer) {
+          STATE._pendingDrama = buildExpiringContractEvent(expPlayer);
+          if (!STATE._contractAskCooldowns || typeof STATE._contractAskCooldowns !== 'object') STATE._contractAskCooldowns = {};
+          STATE._contractAskCooldowns[expPlayer.id] = STATE.totalMatches;
+        } else if (Math.random() < 0.22) {
+          STATE._pendingDrama = buildLockerDramaEvent();
+        }
       }
       if (won) {
         STATE.winStreak++;
@@ -3595,6 +3602,9 @@
         p.goals = 0; p.assists = 0; p.cleanSheets = 0;
         if (p.clubId === STATE.userClubId && !p.isLegend) {
           p.contractYears = Math.max(0, (p.contractYears ?? 3) - 1);
+          if (p.contractYears === 1 && !STATE._pendingDrama) {
+            STATE._pendingDrama = buildExpiringContractEvent(p);
+          }
           if (p.contractYears <= 0 && STATE.players.filter(x => x.clubId === STATE.userClubId).length > 14) {
             expiredNames.push(p.name);
             const otherClubs = CLUBS.filter(c => c.id !== STATE.userClubId);
@@ -4808,27 +4818,27 @@
       const dynamicPool = [];
       if (/thắng|đại thắng|hủy diệt|bùng nổ|vô địch|đăng quang|cúp|kỷ lục/.test(low)) {
         dynamicPool.push(
-          `Quá đẳng cấp! ${clubName} đá kiểu này thì đối thủ mùa này chỉ biết ngậm ngùi nhìn cúp thôi 🔥`,
-          `Đọc tiêu đề xong mà nổi da gà, bản lĩnh của nhà vô địch đúng là khác biệt hoàn toàn!`,
-          `Chiến thuật và tinh thần đều đạt đỉnh. Cứ đà này anh em fan lại chuẩn bị ăn mừng dài dài rồi!`
+          `Ôi giời ơi đọc xong bài "${title}" mà tôi muốn vỗ tay rớt luôn cái điều khiển tivi! ${clubName} đá kiểu này thì hàng thủ đối phương chắc đêm nay về vẫn còn nằm mơ thấy ác mộng, còn fan nhà thì chuẩn bị mất ngủ vì cười quá nhiều đi thôi 😂🔥`,
+          `Thật sự không còn lời nào để tả độ cháy của ${clubName} trận này nữa rồi! Từ chiến thuật tới tinh thần đều đỉnh chóp, kiểu này mấy đối thủ cạnh tranh chắc phải đi mua thêm bình oxy trước khi bước vào vòng sau mất thôi 🤪`,
+          `Xem xong kết quả mà nổi da gà toàn tập, bản lĩnh của nhà vua đúng là không thể đùa được! Cứ đá bay bổng thế này thì phòng truyền thống lại sắp chật chỗ vì phải kê thêm tủ đựng cúp mới mất thôi 🏆`
         );
       } else if (/thua|thất bại|sảy chân|bị loại|thủng lưới|đau/.test(low)) {
         dynamicPool.push(
-          `Không thể tin nổi kết quả này luôn, nhưng bóng đá là vậy — mong HLV ${clubName} sớm xốc lại tinh thần toàn đội!`,
-          `Thất bại này hơi cay nhưng cũng là bài học đắt giá. Trận sau trở lại mạnh mẽ hơn nhé sếp!`,
-          `Vẫn luôn ủng hộ ${clubName}! Một trận sảy chân không thể xóa nhòa cả chặng đường vừa qua được.`
+          `Trời đất ơi tim tôi như rơi xuống tận đầu gối khi đọc bài "${title}" luôn đấy! Biết là bóng đá tròn méo khó lường, nhưng mà sảy chân kiểu này thì anh em fan ${clubName} chắc phải uống tạm ly trà đá cho bớt cay rồi ngồi chờ sếp sửa sai trận sau thôi 😅`,
+          `Thú thật là hơi bị sốc nhẹ và buồn một xíu, nhưng thôi cười trừ cho nhẹ lòng: coi như đội nhà nhường tí niềm vui cho thiên hạ rồi vòng tới đòi lại cả vốn lẫn lãi nha HLV ${clubName}!`,
+          `Cả đêm nay chắc phòng thay đồ không ai ngủ ngon được sau kết quả này đâu. Dù hơi đau thật nhưng vẫn đứng về phía ${clubName}, hy vọng trận tới toàn đội bung lụa trở lại khiến mọi người phải trầm trồ nhé!`
         );
       } else if (/hòa|kịch tính|phút cuối|cầm chân/.test(low)) {
         dynamicPool.push(
-          `Trận đấu đúng nghĩa nghẹt thở tới giây cuối cùng, chia điểm thế này vẫn còn nguyên cơ hội!`,
-          `Xem mà tim đập thình thịch luôn. Hàng công chỉ cần sắc hơn chút nữa là có trọn 3 điểm rồi.`,
-          `Căng như dây đàn! Cả hai đội đều chơi sòng phẳng quá đẳng cấp.`
+          `Má ơi trận này đá kiểu gì mà hại tim người xem thế không biết, tôi ngồi coi mà cắn hết cả móng tay luôn rồi! Chia điểm thế này tuy hơi tiếc chút xíu nhưng phải công nhận cả hai đội cống hiến quá mãn nhãn 😂`,
+          `Đúng kiểu phim hành động Hollywood phiên bản sân cỏ, hồi hộp đến tận giây bù giờ cuối cùng! Giá mà dứt điểm lạnh lùng hơn một tí nữa thôi là fan ${clubName} đã mở tiệc ăn mừng xuyên đêm rồi.`,
+          `Căng như dây đàn, xem xong mà phải thở phào một hơi dài! Một điểm quý giá trong thế trận nghẹt thở thế này cũng là đáng khen lắm rồi, vòng sau dứt điểm ngọt hơn chút là hết nước chấm.`
         );
       } else {
         dynamicPool.push(
-          `Tin này nóng hổi quá! Không biết nước đi tiếp theo của ${clubName} sẽ làm cả giải đấu bất ngờ tới mức nào đây.`,
-          `Đọc xong thấy mùa giải này đáng xem từng vòng luôn, drama nối tiếp drama!`,
-          `Rất đáng chờ đợi, hy vọng ban huấn luyện giữ được sự tập trung cao nhất cho chặng đường phía trước.`
+          `Ôi tin này nóng hổi còn hơn cả chảo dầu luôn anh em ơi! Đọc bài "${title}" xong mà tôi tò mò không biết nước đi tiếp theo của ${clubName} sẽ làm cả giải đấu "quay xe" tới mức nào nữa đây 🤪`,
+          `Mùa giải năm nay đúng là không bao giờ thiếu drama để hóng, vừa dứt chuyện này đã tới chuyện khác! Anh em fan cứ chuẩn bị sẵn bắp rang bơ đi vì còn nhiều pha bất ngờ lắm đây 😂`,
+          `Đọc kỹ từng dòng mà thấy cục diện đang xoay chuyển chóng mặt thật sự. Mong là ban huấn luyện ${clubName} vẫn giữ được cái đầu lạnh giữa cơn bão tin đồn này để tiếp tục bùng nổ trên sân!`
         );
       }
       const combined = [...histLines, ...shuffleArr(dynamicPool)];
@@ -4863,42 +4873,40 @@
       const clubName = clubById(STATE.userClubId)?.name || 'CLB';
       if (/thua|xin lỗi|tệ|kém|lỗi|cố gắng|chưa tốt|buồn|thất vọng/.test(low)) {
         const p = [
-          `Đừng tự trách quá HLV ơi, ${clubName} còn cả chặng đường dài phía trước — tin sếp sẽ vực dậy toàn đội!`,
-          `Nói thẳng và chịu trách nhiệm thế này mới là bản lĩnh của nhà cầm quân lớn. Trận tới làm lại nhé!`,
-          `Ai chẳng có lúc sảy chân, quan trọng là phản ứng sau trận. Tôi vẫn đặt trọn niềm tin vào bạn!`
+          `Thôi đừng buồn quá HLV ơi, đến các siêu sao ngoài đời còn có hôm đá bóng trúng chim chứ nói gì một trận sảy chân! Fan ${clubName} vẫn tin sếp sẽ vực dậy cả đội rồi trận sau "phát hành" lại ngọt xớt cho mà xem 😂`,
+          `Dám đứng ra nhận trách nhiệm thẳng thắn thế này mới là bản lĩnh của nhà cầm quân lớn đấy sếp ạ! Ngủ một giấc cho khuây khỏa, mai ra sân tập siết lại tinh thần là lại bay cao ngay thôi 💪`,
+          `Nghe sếp nói mà tôi vừa thương vừa nể luôn. Một thất bại không nói lên cả mùa giải đâu, miễn là phòng thay đồ vẫn đoàn kết thì cơn bão nào cũng qua hết!`
         ];
         return p[Math.floor(Math.random() * p.length)];
       }
       if (/thắng|vô địch|cúp|ngon|đỉnh|bá đạo|mạnh|khủng|tuyệt|ez|dễ/.test(low)) {
         const p = [
-          `Quá cháy HLV ơi! Với phong độ này của ${clubName}, chiếc cúp đang gọi tên sếp rồi 🔥`,
-          `Sự tự tin hoàn toàn có cơ sở! Phòng thay đồ đang hừng hực khí thế lắm đây.`,
-          `Nghe sếp nói xong fan sướng rơn luôn, cứ giữ đúng nhịp này là không đối thủ nào cản nổi!`
+          `Ối giời ơi nghe sếp tự tin thế này mà tôi cười toe toét luôn! Với phong độ hủy diệt của ${clubName} lúc này thì các đội khác chắc chỉ biết cầu trời cho đừng gặp sếp ở vòng tiếp theo thôi 🤪🔥`,
+          `Đỉnh của chóp luôn HLV ơi! Đá kiểu này thì chẳng những fan nhà sướng rơn mà mấy ông bình luận viên đối thủ cũng phải lén vỗ tay khen thầm đấy 😂`,
+          `Chuẩn không cần chỉnh! Cứ giữ đúng khí thế hừng hực này trong phòng thay đồ thì chiếc cúp sớm muộn gì cũng tự tìm đường về nhà mình thôi sếp ơi 🏆`
         ];
         return p[Math.floor(Math.random() * p.length)];
       }
       if (/mua|bán|chuyển nhượng|hợp đồng|lương|cầu thủ|ký|tiền/.test(low)) {
         const p = [
-          `Here we go! Nước đi trên thị trường chuyển nhượng của ${clubName} đúng là đáng chờ đợi thật sự!`,
-          `Đầu tư đúng chỗ thì hiệu quả nhân đôi. Người hâm mộ đang hóng tin bom tấn từ sếp lắm đây.`,
-          `Tư duy xây dựng đội hình rất sắc bén, vừa giữ được sức mạnh vừa tính đường dài!`
+          `Here we go! Nghe sếp nhắc tới chuyển nhượng mà ví tiền của mấy CLB đối thủ run cầm cập luôn rồi đấy! Tôi lót dép ngồi hóng quả bom tấn tiếp theo của ${clubName} nhé 😂`,
+          `Tư duy làm bóng đá quá sắc bén luôn HLV ơi, đầu tư đúng chỗ thì hiệu quả gấp đôi! Miễn là sếp đừng quên chừa tí ngân sách trả lương kẻo anh em cầu thủ lại rủ nhau đi biểu tình là vui lắm à nha 🤪`,
+          `Nước đi này nghe vừa thực dụng vừa táo bạo cực kỳ, đúng chất một nhà quản lý tầm cỡ. Người hâm mộ đang mong từng ngày xem bản hợp đồng mới sẽ quẩy tung giải đấu thế nào!`
         ];
         return p[Math.floor(Math.random() * p.length)];
       }
       if (/thẻ|trọng tài|var|phạt|bất công|ép|xử/.test(low)) {
         const p = [
-          `Tình huống đó đúng là gây tranh cãi dữ dội thật, xem lại góc quay chậm ai cũng phải lắc đầu!`,
-          `Thôi giữ cái đầu lạnh HLV ơi, mình không thay đổi được trọng tài nhưng có thể thắng bằng đẳng cấp trên sân.`,
-          `Cộng đồng fan cũng đang bàn tán rần rần về pha bóng đó, hoàn toàn hiểu cảm giác của bạn!`
+          `Trời ơi nhắc tới pha đó mà tôi vẫn còn muốn ôm đầu bất lực giùm sếp đây! Nhiều khi xem bóng đá mà tưởng trọng tài quên đeo kính ở nhà không ấy chứ, thôi giữ cái đầu lạnh nha HLV ơi 😂`,
+          `Công nhận tình huống ấy gây tranh cãi nổ tung mạng xã hội luôn! CĐV đang chế ảnh rần rần từ nãy tới giờ rồi, nhưng thôi mình trả lời bằng bàn thắng trên sân mới là ngầu nhất sếp ạ 🔥`,
+          `Tôi hoàn toàn đồng cảm với sự bức xúc của sếp luôn, pha bóng đó xem lại góc quay chậm 10 lần vẫn thấy cấn cấn. Quan trọng là toàn đội đừng bị cuốn theo cảm xúc tiêu cực nhé!`
         ];
         return p[Math.floor(Math.random() * p.length)];
       }
       const gen = [
-        `Chuẩn luôn HLV ơi! Góc nhìn rất sắc bén, đúng chất một nhà cầm quân hàng đầu thế giới.`,
-        `Đồng tình hoàn toàn với phát biểu của sếp dưới bài "${String(art?.title || '').slice(0, 42)}..." 🔥`,
-        `Đọc bình luận của bạn xong thấy yên tâm hẳn cho chặng đường sắp tới của ${clubName}!`,
-        `Tôi từng xem nhiều trận lớn và phải công nhận cách nhìn nhận vấn đề của bạn rất chín chắn.`,
-        `Fan đang thả tim ầm ầm cho câu nói này của sếp rồi đấy!`
+        `Hahaha nghe sếp chia sẻ câu này tự nhiên thấy đời tươi hẳn luôn! Góc nhìn vừa sâu sắc vừa duyên dáng, đúng là HLV ${clubName} không chỉ giỏi chiến thuật mà còn rất biết cách khuấy động không khí phòng họp báo đấy 🤪`,
+        `Chuẩn đét luôn sếp ơi, tôi đọc dưới bài "${String(art?.title || '').slice(0, 40)}..." mà gật gù lia lịa! Nói câu nào thấm câu đó, fan ở dưới đang thả tim rần rần ủng hộ quan điểm này rồi đây 🔥`,
+        `Đúng là tầm nhìn của một chiến lược gia hàng đầu có khác, nghe nhẹ nhàng mà cực kỳ có trọng lượng. Chúc sếp và ${clubName} tiếp tục giữ phong độ bay cao để anh em có thêm nhiều trận cầu mãn nhãn nhé!`
       ];
       return gen[Math.floor(Math.random() * gen.length)];
     }
@@ -5102,7 +5110,7 @@
         const hCtx = buildClubHistoryContext(art).promptContext;
         callGeminiSmart(
           STATE.geminiApiKey,
-          `Bạn đang đọc ĐÚNG bài báo sau — CHỈ bình luận đúng tên 2 đội bóng, tỉ số và sự kiện có trong bài báo này, TUYỆT ĐỐI KHÔNG tự bịa tên đối thủ khác:\nTiêu đề: "${art.title}"\nTóm tắt: "${art.summary}"\nBối cảnh lịch sử: ${hCtx}\n\nHãy đóng vai ${replyCount} người: ${punditList}. Trả lời ngắn gọn (1-2 câu tự nhiên tiếng Việt mỗi người, mỗi dòng 1 câu trả lời, KHÔNG đánh số, KHÔNG ghi tên người nói) cho bình luận của HLV ${clubById(STATE.userClubId).name}: "${text}".`,
+          `Bạn đang đọc ĐÚNG bài báo sau — CHỈ bình luận đúng tên 2 đội bóng, tỉ số và sự kiện có trong bài báo này, TUYỆT ĐỐI KHÔNG tự bịa tên đối thủ khác:\nTiêu đề: "${art.title}"\nTóm tắt: "${art.summary}"\nBối cảnh lịch sử: ${hCtx}\n\nHãy đóng vai ${replyCount} người: ${punditList}. Mỗi người hãy trả lời dài và giàu cảm xúc một chút (2 câu văn liền mạch, khoảng 30–55 chữ, giọng điệu tự nhiên, vui vẻ, hơi hài hước/cà khịa duyên dáng kèm 1 emoji hợp cảnh nếu thích — tiếng Việt, mỗi người đúng 1 dòng, KHÔNG đánh số, KHÔNG ghi tên người nói) để đáp lại bình luận của HLV ${clubById(STATE.userClubId).name}: "${text}".`,
           12000
         ).then(({ text: aiReply }) => {
           const lines = aiReply
@@ -5162,7 +5170,7 @@
         return;
       }
       const _hCtxAuto = buildClubHistoryContext(art);
-      const prompt = `Bạn đang đọc ĐÚNG bài báo sau — CHỈ nhắc đến đúng 2 đội bóng, tỉ số và sự kiện có trong bài báo này, TUYỆT ĐỐI KHÔNG tự bịa sang trận đấu hay đối thủ khác:\nTiêu đề: "${art.title}"\nTóm tắt: "${art.summary}"\nBối cảnh lịch sử & các trận trước: ${_hCtxAuto.promptContext}\n\nHãy viết đúng 3 bình luận ngắn gọn, giàu cảm xúc (mỗi dòng 1 bình luận, KHÔNG đánh số, KHÔNG markdown, tiếng Việt) của người hâm mộ và danh thủ dưới bài báo này.`;
+      const prompt = `Bạn đang đọc ĐÚNG bài báo sau — CHỈ nhắc đến đúng 2 đội bóng, tỉ số và sự kiện có trong bài báo này, TUYỆT ĐỐI KHÔNG tự bịa sang trận đấu hay đối thủ khác:\nTiêu đề: "${art.title}"\nTóm tắt: "${art.summary}"\nBối cảnh lịch sử & các trận trước: ${_hCtxAuto.promptContext}\n\nHãy viết đúng 3 bình luận dài và sống động (mỗi bình luận khoảng 2 câu văn, 30–55 chữ, giàu cảm xúc, hơi hài hước/dí dỏm đúng kiểu fan bóng đá Việt Nam bàn luận sôi nổi, mỗi bình luận 1 dòng, KHÔNG đánh số, KHÔNG markdown, tiếng Việt) dưới bài báo này.`;
       try {
         const { text } = await callGeminiSmart(STATE.geminiApiKey, prompt, 12000);
         const lines = text
@@ -10875,6 +10883,55 @@
       render();
     }
 
+    function buildExpiringContractEvent(p) {
+      if (!p) return null;
+      const curYears = Math.max(0, Number(p.contractYears ?? 3));
+      const curWage = Math.max(15, Number(p.wage || 25));
+      const newWage = Math.round(curWage * (p.ovr >= 90 ? 1.15 : 1.08));
+      const newYears = Math.min(5, curYears + 3);
+      const timeTxt = curYears === 0
+        ? 'hợp đồng của em sắp đáo hạn ngay cuối mùa này'
+        : `hợp đồng của em chỉ còn đúng ${curYears} năm nữa là hết hạn`;
+      return {
+        icon: '📝',
+        tag: 'Hợp đồng sắp hết hạn',
+        title: `${p.name} chủ động hỏi về việc gia hạn hợp đồng!`,
+        body: `"Sếp ơi, em muốn nói chuyện một chút ạ. Hiện tại <b>${timeTxt}</b> (mức lương hiện tại <b>€${curWage}K/tuần</b>). Em rất muốn tiếp tục gắn bó và chiến đấu cùng đội bóng, sếp có dự định gia hạn với em (khoảng <b>€${newWage}K/tuần</b>) không, hay để em tự do tìm bến đỗ mới vào cuối mùa ạ?"`,
+        A: {
+          label: `Gia hạn ngay (+3 năm, lên ${newYears} năm • €${newWage}K/tuần)`,
+          desc: `${p.name} vui vẻ đặt bút ký gia hạn tới ${newYears} năm (€${newWage}K/tuần)!`,
+          fx: () => {
+            p.contractYears = newYears;
+            p.wage = newWage;
+            STATE.morale = Math.min(100, (STATE.morale || 70) + 3);
+            if (!STATE._contractAskCooldowns || typeof STATE._contractAskCooldowns !== 'object') STATE._contractAskCooldowns = {};
+            STATE._contractAskCooldowns[p.id] = STATE.totalMatches || 0;
+          }
+        },
+        B: {
+          label: 'Để sếp cân nhắc thêm (sẽ nhắc lại sau)',
+          desc: `Chưa gia hạn ${p.name} — cầu thủ vẫn đang chờ quyết định từ sếp.`,
+          fx: () => {
+            if (!STATE._contractAskCooldowns || typeof STATE._contractAskCooldowns !== 'object') STATE._contractAskCooldowns = {};
+            STATE._contractAskCooldowns[p.id] = STATE.totalMatches || 0;
+            STATE.morale = Math.max(35, (STATE.morale || 70) - 2);
+          }
+        }
+      };
+    }
+
+    function pickExpiringContractPlayer() {
+      if (!STATE._contractAskCooldowns || typeof STATE._contractAskCooldowns !== 'object') {
+        STATE._contractAskCooldowns = {};
+      }
+      const curM = Number(STATE.totalMatches || 0);
+      const candidates = (STATE.players || [])
+        .filter(p => p && p.clubId === STATE.userClubId && !p.isLegend && Number(p.contractYears ?? 3) <= 1)
+        .filter(p => (curM - Number(STATE._contractAskCooldowns[p.id] ?? -999)) >= 12)
+        .sort((a, b) => Number(a.contractYears ?? 3) - Number(b.contractYears ?? 3) || (b.ovr || 0) - (a.ovr || 0));
+      return candidates[0] || null;
+    }
+
     function buildLockerDramaEvent() {
       const mySquad = STATE.players.filter(p => p.clubId === STATE.userClubId);
       const bench = mySquad.filter(p => !STATE.lineupIds.includes(p.id) && p.ovr >= 75);
@@ -11547,6 +11604,89 @@
 
       const ftAdd = 2 + Math.floor(Math.random() * 5);
       const out = items.map(x => x.t);
+
+      // ===== PENALTY SHOOTOUT BLV COMMENTARY (20 DETAILED SCENARIOS) =====
+      if (penData && Array.isArray(penData.hKicks) && penData.hKicks.length) {
+        const buildTakers = (sq, ab) => {
+          const outField = (sq || []).filter(p => p && p.pos !== 'GK');
+          const ordered = outField.slice().sort((x, y) => {
+            const pScore = p => ['ST','CF','LW','RW','CAM'].includes(p.pos) ? 2 : ['CM','CDM','LM','RM'].includes(p.pos) ? 1 : 0;
+            return pScore(y) - pScore(x) || (y.ovr || 0) - (x.ovr || 0);
+          });
+          return ordered.length ? ordered.map(p => p.name) : [`Số 9 ${ab}`, `Số 10 ${ab}`, `Số 7 ${ab}`, `Số 8 ${ab}`, `Số 11 ${ab}`];
+        };
+        const hTakers = buildTakers(hSquad, h.abbr);
+        const aTakers = buildTakers(aSquad, a.abbr);
+
+        const penMadeScenarios = [
+          (tk, ab, gk, ob) => `🎯 <b>${tk}</b> (${ab}) tung cú sút sấm sét bằng mu chính diện găm thẳng vào góc chữ A! <b>${gk}</b> (${ob}) dù bay người hết cỡ cũng chỉ biết ngước nhìn bóng tung nóc lưới!`,
+          (tk, ab, gk, ob) => `🧊 <b>${tk}</b> (${ab}) lạnh lùng lừa cả <b>${gk}</b> (${ob}) đổ người sang trái rồi nhẹ nhàng đặt lòng sệt vào góc phải quá hiểm hóc!`,
+          (tk, ab, gk, ob) => `🥄 <b>PANENKA NGẠO NGHỄ!</b> Bất chấp sức ép nghẹt thở, <b>${tk}</b> (${ab}) bấm bóng nhẹ như lông hồng vào chính giữa khung thành trong lúc <b>${gk}</b> (${ob}) đã bay mất tăm sang góc xa!`,
+          (tk, ab, gk, ob) => `🕺 <b>${tk}</b> (${ab}) dùng tuyệt chiêu chạy đà nhảy chân sáo nhịp nhàng, khiến <b>${gk}</b> (${ob}) bị chôn chân nửa giây rồi dứt điểm sệt vào góc chết cực kỳ tinh quái!`,
+          (tk, ab, gk, ob) => `⚡ Một cú sút cực căng dội mép dưới xà ngang bật thẳng qua vạch vôi! Khán đài như nổ tung còn <b>${tk}</b> (${ab}) gầm vang ăn mừng trước sự ngỡ ngàng của <b>${gk}</b> (${ob})!`,
+          (tk, ab, gk, ob) => `😈 <b>Tiểu xảo đỉnh cao!</b> <b>${tk}</b> (${ab}) cố tình nhìn chăm chăm sang góc trái rồi lúc vung chân lại quất cực ngọt vào góc phải, <b>${gk}</b> (${ob}) bị "lừa đẹp" không kịp trở tay!`,
+          (tk, ab, gk, ob) => `🏹 <b>${tk}</b> (${ab}) chạy đà siêu chậm để đọc nhịp thở của <b>${gk}</b> (${ob}) rồi bất ngờ tung cú sút sệt căng như kẻ chỉ đi sát mép trong cột dọc!`,
+          (tk, ab, gk, ob) => `🔥 Trước khi sút, <b>${tk}</b> (${ab}) cố tình ôm bóng câu giờ làm giảm hưng phấn đối thủ, sau đó tung cú đá uy lực xé toang mành lưới của <b>${gk}</b> (${ob})!`,
+          (tk, ab, gk, ob) => `🎯 Cú dứt điểm thẳng vào chính giữa khung thành đầy táo bạo! <b>${gk}</b> (${ob}) đoán bài bay sang một bên và chỉ biết đập tay xuống cỏ đầy tiếc nuối trước sự lì lợm của <b>${tk}</b> (${ab})!`,
+          (tk, ab, gk, ob) => `🌀 <b>${tk}</b> (${ab}) vung chân má ngoài đầy kỹ thuật đưa bóng đi xoáy cực khó sát cột dọc, tay của <b>${gk}</b> (${ob}) khẽ chạm nhưng vẫn không thể cản được bóng lăn vào lưới!`
+        ];
+
+        const penMissScenarios = [
+          (tk, ab, gk, ob) => `🧤 <b>CỨU THUA KHÔNG TƯỞNG!</b> <b>${gk}</b> (${ob}) bay người hết sải tay đẩy bóng vọt qua xà ngang sau cú đá cực căng của <b>${tk}</b> (${ab})!`,
+          (tk, ab, gk, ob) => `🤡 <b>Tiểu xảo phát huy tác dụng!</b> <b>${gk}</b> (${ob}) múa lửa nhảy nhót liên tục trên vạch vôi khiến <b>${tk}</b> (${ab}) rối tâm lý, tung cú sút sệt quá hiền bị ôm gọn ngay!`,
+          (tk, ab, gk, ob) => `💥 <b>DỘI XÀ NGANG!</b> <b>${tk}</b> (${ab}) đặt lực quá mạnh khiến bóng đập thẳng xà ngang bật ra ngoài, cầu thủ này chỉ biết ôm đầu ngồi bệt xuống cỏ!`,
+          (tk, ab, gk, ob) => `🚀 <b>BẮN CHIM!</b> Áp lực ngàn cân đè nặng đôi chân làm <b>${tk}</b> (${ab}) nghiêng người quá sâu khi sút, bóng bay thẳng vọt lên tầng 2 khán đài!`,
+          (tk, ab, gk, ob) => `🪵 <b>CỘT DỌC TỪ CHỐI!</b> Cú đá sệt đánh lừa được <b>${gk}</b> (${ob}) nhưng bóng lại dội mép trong cột dọc rồi lăn ngang vạch vôi đi ra ngoài trong sự chết lặng của fan ${ab}!`,
+          (tk, ab, gk, ob) => `🗣️ <b>Đòn tâm lý chí mạng!</b> <b>${gk}</b> (${ob}) tiến lại sát chấm 11m thì thầm vài câu "cà khịa" khiến <b>${tk}</b> (${ab}) mất bình tĩnh và sút chệch cột dọc trong gang tấc!`,
+          (tk, ab, gk, ob) => `🦶 <b>${tk}</b> (${ab}) chạy đà giật cục đánh lừa nhưng <b>${gk}</b> (${ob}) quá tỉnh táo đứng vững, kịp vung chân cản phá gọn gàng pha dứt điểm sệt!`,
+          (tk, ab, gk, ob) => `😬 <b>${tk}</b> (${ab}) cố tình chậm rãi cột dây giày để gây ức chế cho đối thủ, nhưng đến lúc sút lại... trượt chân trụ khiến bóng lăn lờ đờ ra ngoài khung thành!`,
+          (tk, ab, gk, ob) => `🧤 <b>BẮT BÀI PANENKA!</b> <b>${tk}</b> (${ab}) định bấm bóng ngạo nghễ nhưng <b>${gk}</b> (${ob}) vẫn đứng im như tượng giữa khung thành rồi nhẹ nhàng tóm gọn bóng như bắt bóng tập!`,
+          (tk, ab, gk, ob) => `😮 Trước giờ sút <b>${tk}</b> (${ab}) vỗ tay khiêu khích khán đài ${ob}, để rồi ngay sau đó cú sút góc thấp lại bị <b>${gk}</b> (${ob}) đổ người cực nhanh tóm dính không bật ra!`
+        ];
+
+        const preKickMindGames = [
+          (tk, ab, gk, ob) => `<i>(<b>${gk}</b> (${ob}) cố tình đá nhẹ lên chấm 11m câu giờ trước khi trọng tài phải nhắc nhở...)</i> `,
+          (tk, ab, gk, ob) => `<i>(<b>${tk}</b> (${ab}) hít một hơi thật sâu, cả sân vận động im phăng phắc đến nghe rõ tiếng tim đập...)</i> `,
+          (tk, ab, gk, ob) => `<i>(<b>${gk}</b> (${ob}) chỉ tay sang góc trái thách thức, còn <b>${tk}</b> (${ab}) chỉ khẽ cười...)</i> `,
+          () => '',
+          () => ''
+        ];
+
+        out.push(`⚔️ <b>LOẠT SÚT LUÂN LƯU CÂN NÃO!</b> Hai đội hòa <b>${hg}–${ag}</b> sau thời gian thi đấu, buộc phải phân định thắng thua trên chấm 11m định mệnh!`);
+
+        let runH = 0, runA = 0;
+        let lastMadeIdx = -1, lastMissIdx = -1;
+        const pickNoRepeat = (arr, isMade) => {
+          let idx = Math.floor(Math.random() * arr.length);
+          const prev = isMade ? lastMadeIdx : lastMissIdx;
+          if (arr.length > 1 && idx === prev) idx = (idx + 1) % arr.length;
+          if (isMade) lastMadeIdx = idx; else lastMissIdx = idx;
+          return arr[idx];
+        };
+
+        const rounds = Math.max(penData.hKicks.length, penData.aKicks.length);
+        for (let r = 0; r < rounds; r++) {
+          const roundLabel = r >= 5 ? `Cái chết bất ngờ (Lượt ${r + 1})` : `Lượt ${r + 1}`;
+          if (r < penData.hKicks.length) {
+            const ok = !!penData.hKicks[r];
+            if (ok) runH++;
+            const tk = hTakers[r % hTakers.length];
+            const pre = rpick(preKickMindGames)(tk, h.abbr, aGKName, a.abbr);
+            const desc = pickNoRepeat(ok ? penMadeScenarios : penMissScenarios, ok)(tk, h.abbr, aGKName, a.abbr);
+            out.push(`${ok ? '✅' : '❌'} <b>[Luân lưu • ${roundLabel}]</b> ${pre}${desc} <i>(Tỉ số luân lưu: <b>${h.abbr} ${runH}–${runA} ${a.abbr}</b>)</i>`);
+          }
+          if (r < penData.aKicks.length) {
+            const ok = !!penData.aKicks[r];
+            if (ok) runA++;
+            const tk = aTakers[r % aTakers.length];
+            const pre = rpick(preKickMindGames)(tk, a.abbr, hGKName, h.abbr);
+            const desc = pickNoRepeat(ok ? penMadeScenarios : penMissScenarios, ok)(tk, a.abbr, hGKName, h.abbr);
+            out.push(`${ok ? '✅' : '❌'} <b>[Luân lưu • ${roundLabel}]</b> ${pre}${desc} <i>(Tỉ số luân lưu: <b>${h.abbr} ${runH}–${runA} ${a.abbr}</b>)</i>`);
+          }
+        }
+        out.push(`🏆 <b>KẾT THÚC LUÂN LƯU!</b> Bản lĩnh trên chấm 11m giúp <b>${penData.winner}</b> giành chiến thắng chung cuộc <b>${penData.penH}–${penData.penA}</b> trong niềm vỡ òa của các CĐV!`);
+      }
+
       out.push(`🔔 <b>90+${ftAdd}'</b> — ${rpick(ftLines)} Chung cuộc: <b>${h.name} ${hg}–${ag} ${a.name}</b>${penData ? ` (Luân lưu: ${penData.penH}–${penData.penA}, <b>${penData.winner}</b> đi tiếp!)` : ''}.`);
       return out;
     }
