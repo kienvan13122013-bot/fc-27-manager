@@ -2879,6 +2879,7 @@
         });
       }
       STATE.totalMatches++;
+      maybeSpawnIncomingTransferOffer();
       if (!STATE._pendingDrama) {
         const expPlayer = pickExpiringContractPlayer();
         if (expPlayer) {
@@ -4510,7 +4511,7 @@
                     📤 Cho mượn 1 mùa (+€${Math.max(0.5, Number((p.value * 0.12).toFixed(1)))}M)
                   </button>
                   <button onclick="sellOwnPlayer(${p.id})" class="px-4 py-2.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-200 font-bold text-sm transition">
-                    💰 Rao bán (€${(p.value * 0.92).toFixed(1)}M)
+                    ${getTransferWindow(STATE.dayIndex).open ? `📬 Rao bán lên sàn (TTCN Mở)` : `🔒 Rao bán (TTCN Đóng)`}
                   </button>
                 ` : `
                   <button onclick="openNegotiationModal(${p.id})" class="px-4 py-2.5 rounded-xl bg-fc-accent text-slate-950 font-bold text-sm hover:brightness-110 transition flex items-center gap-2">
@@ -4613,33 +4614,355 @@
       render();
     }
 
+    function ensureTransferOffers() {
+      if (!Array.isArray(STATE.transferOffers)) STATE.transferOffers = [];
+      // Remove offers for players no longer at user club or when transfer window closes
+      const win = getTransferWindow(STATE.dayIndex);
+      STATE.transferOffers.forEach(o => {
+        if (o.status !== 'pending') return;
+        const p = playerById(o.playerId);
+        if (!p || p.clubId !== STATE.userClubId) {
+          o.status = 'expired';
+          o.note = 'Cầu thủ không còn thuộc đội bóng.';
+        } else if (!win.open) {
+          o.status = 'expired';
+          o.note = 'Kỳ chuyển nhượng đã đóng cửa.';
+        }
+      });
+      // Keep list tidy
+      if (STATE.transferOffers.length > 24) {
+        const pending = STATE.transferOffers.filter(o => o.status === 'pending');
+        const old = STATE.transferOffers.filter(o => o.status !== 'pending').slice(0, 8);
+        STATE.transferOffers = [...pending, ...old];
+      }
+      return STATE.transferOffers;
+    }
+
+    function getPendingTransferOfferCount() {
+      if (!Array.isArray(STATE.transferOffers)) return 0;
+      if (!getTransferWindow(STATE.dayIndex).open) return 0;
+      return STATE.transferOffers.filter(o => o.status === 'pending' && playerById(o.playerId)?.clubId === STATE.userClubId).length;
+    }
+
+    function createOffersForPlayer(p, isUnsolicited = false, forcedCount = null) {
+      if (!p || p.clubId !== STATE.userClubId) return [];
+      const win = getTransferWindow(STATE.dayIndex);
+      if (!win.open) return [];
+      ensureTransferOffers();
+      const existingBuyerIds = new Set(
+        STATE.transferOffers
+          .filter(o => o.status === 'pending' && o.playerId === p.id)
+          .map(o => o.buyerClubId)
+      );
+      let pool = CLUBS.filter(c => c.id !== STATE.userClubId && c.league !== 'vl' && !existingBuyerIds.has(c.id));
+      if (p.ovr >= 88) {
+        const elite = pool.filter(c => c.ovr >= 80);
+        if (elite.length >= 2) pool = elite;
+      } else if (p.ovr >= 80) {
+        const strong = pool.filter(c => c.ovr >= 74);
+        if (strong.length >= 2) pool = strong;
+      }
+      pool = shuffleArr(pool);
+      const count = forcedCount !== null
+        ? forcedCount
+        : (p.ovr >= 88 ? (2 + Math.floor(Math.random() * 2)) : p.ovr >= 80 ? (1 + Math.floor(Math.random() * 3)) : (1 + Math.floor(Math.random() * 2)));
+      const buyers = pool.slice(0, Math.min(count, pool.length));
+      const baseVal = Math.max(1.0, Number(p.value || 10));
+      const created = [];
+      buyers.forEach((buyer, i) => {
+        const wealthFactor = buyer.ovr >= 85 ? 1.12 : buyer.ovr >= 80 ? 1.04 : 0.94;
+        const bidMult = (isUnsolicited ? 0.86 : 0.84) + Math.random() * 0.24 + (i * 0.03);
+        const offerPrice = Math.max(0.8, Number((baseVal * bidMult * (0.94 + Math.random() * 0.12)).toFixed(1)));
+        const maxMult = (1.06 + Math.random() * 0.24) * wealthFactor;
+        const maxWilling = Math.max(Number((offerPrice + 0.5).toFixed(1)), Number((baseVal * maxMult).toFixed(1)));
+        const obj = {
+          id: 'to_' + Date.now() + '_' + Math.floor(Math.random() * 9999) + '_' + i,
+          playerId: p.id,
+          buyerClubId: buyer.id,
+          offerPrice,
+          maxWilling,
+          isUnsolicited,
+          createdDay: STATE.dayIndex,
+          rounds: 0,
+          status: 'pending',
+          note: isUnsolicited
+            ? `${buyer.name} đang theo dõi sát sao ${p.name} và gửi đề nghị chiêu mộ chính thức!`
+            : `${buyer.name} đã phản hồi tin rao bán ${p.name} và gửi thư ra giá.`
+        };
+        STATE.transferOffers.unshift(obj);
+        created.push(obj);
+      });
+      return created;
+    }
+
+    function maybeSpawnIncomingTransferOffer() {
+      const win = getTransferWindow(STATE.dayIndex);
+      if (!win.open) return;
+      ensureTransferOffers();
+      const pendingUnsol = STATE.transferOffers.filter(o => o.status === 'pending' && o.isUnsolicited).length;
+      if (pendingUnsol >= 4) return;
+      if (Math.random() > 0.28) return;
+      const mySquad = STATE.players.filter(p => p.clubId === STATE.userClubId && !p.isLegend);
+      if (mySquad.length <= 13) return;
+      const pick = mySquad[Math.floor(Math.random() * mySquad.length)];
+      if (!pick) return;
+      const created = createOffersForPlayer(pick, true, 1);
+      if (created.length) {
+        const buyer = clubById(created[0].buyerClubId);
+        toast(`📩 ${buyer?.name || 'Một CLB'} gửi thư đề nghị mua ${pick.name} (€${created[0].offerPrice}M)! Mở Văn phòng để đàm phán.`, 'info');
+      }
+    }
+
     function sellOwnPlayer(pid) {
+      const win = getTransferWindow(STATE.dayIndex);
+      if (!win.open) {
+        toast('🔒 Kỳ chuyển nhượng đang đóng cửa! Chỉ có thể rao bán & đàm phán trong kỳ chuyển nhượng.', 'warn');
+        return;
+      }
       const p = playerById(pid);
       if (!p || p.clubId !== STATE.userClubId) return;
       const mySquad = STATE.players.filter(x => x.clubId === STATE.userClubId);
       if (mySquad.length <= 12) { toast('Đội hình phải giữ tối thiểu 12 cầu thủ!', 'warn'); return; }
-      const salePrice = Number((p.value * 0.92).toFixed(1));
-      const userClub = clubById(STATE.userClubId);
-      const otherClubs = CLUBS.filter(c => c.id !== STATE.userClubId && c.league !== 'vl');
-      const buyer = otherClubs[Math.floor(Math.random() * otherClubs.length)];
-      p.clubId = buyer.id;
-      userClub.budget = Number((userClub.budget + salePrice).toFixed(1));
-      STATE.lineupIds = autoPickLineup(STATE.userClubId);
+      const created = createOffersForPlayer(p, false, null);
       closeModal();
-      toast(`Đã bán ${p.name} cho ${buyer.name} thu về €${salePrice}M!`, 'success');
-      addNews({
-        title: `Chuyển nhượng: ${p.name} rời ${userClub.name} gia nhập ${buyer.name} với giá €${salePrice}M`,
-        tag: 'Chuyển nhượng',
-        subject: p.name,
-        summary: `Thương vụ đã được hoàn tất nhanh gọn. ${userClub.name} thu về €${salePrice}M để tiếp tục tái đầu tư cho đội hình mùa giải mới.`,
-        rating: 4.5,
-        displayComments: '3.6K'
-      });
+      if (!created.length) {
+        toast(`Đã có các CLB gửi đề nghị mua ${p.name} — hãy kiểm tra mục Văn phòng!`, 'info');
+      } else {
+        const names = created.map(o => `${clubById(o.buyerClubId)?.name || 'CLB'} (€${o.offerPrice}M)`).join(', ');
+        toast(`📬 Đã rao bán ${p.name}! ${created.length} CLB đã gửi thư hỏi mua trong Văn phòng: ${names}`, 'success');
+        addNews({
+          title: `Thị trường mở cửa: ${p.name} được rao bán — ${created.length} CLB nhảy vào tranh mua!`,
+          tag: 'Chuyển nhượng',
+          subject: p.name,
+          summary: `${clubById(STATE.userClubId)?.name} chính thức đưa ${p.name} lên sàn chuyển nhượng. Các thư đề nghị đã được gửi tới Văn phòng để HLV cân nhắc bán, trả giá hoặc từ chối.`,
+          rating: 4.5,
+          displayComments: '8.4K'
+        });
+      }
+      saveGameState(false);
       updateHUD();
       render();
     }
 
-    // TRANSFER NEGOTIATION MODAL (with discount slider + beneficial clauses!)
+    function acceptTransferOffer(offerId) {
+      const win = getTransferWindow(STATE.dayIndex);
+      if (!win.open) {
+        ensureTransferOffers();
+        toast('🔒 Kỳ chuyển nhượng đã đóng cửa, không thể hoàn tất thương vụ!', 'warn');
+        render();
+        return;
+      }
+      ensureTransferOffers();
+      const offer = STATE.transferOffers.find(o => o.id === offerId);
+      if (!offer || offer.status !== 'pending') return;
+      const p = playerById(offer.playerId);
+      const buyer = clubById(offer.buyerClubId);
+      const userClub = clubById(STATE.userClubId);
+      if (!p || p.clubId !== STATE.userClubId || !buyer) {
+        offer.status = 'expired';
+        render();
+        return;
+      }
+      const mySquad = STATE.players.filter(x => x.clubId === STATE.userClubId);
+      if (mySquad.length <= 12) { toast('Đội hình phải giữ tối thiểu 12 cầu thủ!', 'warn'); return; }
+
+      const salePrice = Number(offer.offerPrice);
+      p.clubId = buyer.id;
+      userClub.budget = Number((userClub.budget + salePrice).toFixed(1));
+      STATE.lineupIds = autoPickLineup(STATE.userClubId);
+      offer.status = 'accepted';
+      offer.note = `Chốt deal thành công với giá €${salePrice.toFixed(1)}M!`;
+
+      // Cancel all other competing pending bids for this same player
+      STATE.transferOffers.forEach(o => {
+        if (o.id !== offer.id && o.playerId === p.id && o.status === 'pending') {
+          o.status = 'expired';
+          o.note = `${p.name} đã chốt gia nhập ${buyer.name}.`;
+        }
+      });
+
+      if (typeof AudioFX !== 'undefined' && AudioFX.packPop) AudioFX.packPop();
+      toast(`🤝 Đã bán ${p.name} cho ${buyer.name} thu về €${salePrice.toFixed(1)}M!`, 'success');
+      addNews({
+        title: `Here we go! ${p.name} rời ${userClub.name} gia nhập ${buyer.name} (€${salePrice.toFixed(1)}M)`,
+        tag: 'Chuyển nhượng',
+        subject: p.name,
+        summary: `Sau quá trình đàm phán tại văn phòng, hai CLB đã thống nhất mức phí chuyển nhượng €${salePrice.toFixed(1)}M cho thương vụ ${p.name}.`,
+        rating: 4.7,
+        displayComments: '14.2K'
+      });
+      saveGameState(false);
+      updateHUD();
+      render();
+    }
+
+    function rejectTransferOffer(offerId) {
+      ensureTransferOffers();
+      const offer = STATE.transferOffers.find(o => o.id === offerId);
+      if (!offer || offer.status !== 'pending') return;
+      const p = playerById(offer.playerId);
+      const buyer = clubById(offer.buyerClubId);
+      offer.status = 'rejected';
+      offer.note = 'Bạn đã từ chối đề nghị này.';
+      toast(`Đã từ chối đề nghị của ${buyer?.name || 'CLB'} cho ${p?.name || 'cầu thủ'}.`, 'info');
+      saveGameState(false);
+      render();
+    }
+
+    function openCounterOfferModal(offerId) {
+      const win = getTransferWindow(STATE.dayIndex);
+      if (!win.open) {
+        ensureTransferOffers();
+        toast('🔒 Kỳ chuyển nhượng đã đóng cửa, không thể đàm phán!', 'warn');
+        render();
+        return;
+      }
+      ensureTransferOffers();
+      const offer = STATE.transferOffers.find(o => o.id === offerId);
+      if (!offer || offer.status !== 'pending') return;
+      const p = playerById(offer.playerId);
+      const buyer = clubById(offer.buyerClubId);
+      if (!p || !buyer) return;
+      const sug1 = Number((offer.offerPrice * 1.10).toFixed(1));
+      const sug2 = Number((offer.offerPrice * 1.20).toFixed(1));
+      const sug3 = Number((offer.offerPrice * 1.35).toFixed(1));
+      openModal(`
+        <div class="p-5 max-w-md mx-auto">
+          <div class="flex items-center gap-3 mb-3">
+            <span class="text-3xl">💰</span>
+            <div>
+              <div class="text-[10px] font-black uppercase tracking-wider text-amber-300">Đàm phán giá bán</div>
+              <h3 class="text-lg font-black text-white">${p.name} → ${buyer.name}</h3>
+            </div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-900 border border-slate-700 text-xs text-slate-300 space-y-1 mb-3">
+            <div>Giá trị thị trường: <b class="text-white">€${Number(p.value).toFixed(1)}M</b> • OVR <b class="text-fc-accent">${p.ovr}</b></div>
+            <div>${buyer.name} đang đề nghị: <b class="text-fc-lime">€${Number(offer.offerPrice).toFixed(1)}M</b></div>
+            <div class="text-amber-300/90 text-[11px]">⚠️ Nếu bạn hét giá quá cao vượt khả năng hoặc không tương xứng, đối tác sẽ tự rút lui!</div>
+          </div>
+          <div class="grid grid-cols-3 gap-2 mb-3">
+            <button type="button" onclick="document.getElementById('counter-price-inp').value='${sug1}'" class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-white border border-slate-600">+10% (€${sug1}M)</button>
+            <button type="button" onclick="document.getElementById('counter-price-inp').value='${sug2}'" class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-white border border-slate-600">+20% (€${sug2}M)</button>
+            <button type="button" onclick="document.getElementById('counter-price-inp').value='${sug3}'" class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-rose-200 border border-rose-500/40">+35% (€${sug3}M)</button>
+          </div>
+          <div class="flex gap-2">
+            <input id="counter-price-inp" type="number" step="0.1" min="0.5" value="${sug1}" class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white font-bold text-sm focus:outline-none focus:border-fc-accent" />
+            <button type="button" onclick="submitCounterOffer('${offer.id}')" class="px-4 py-2.5 rounded-xl bg-fc-accent text-slate-950 font-black text-sm">Gửi giá</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function submitCounterOffer(offerId) {
+      const win = getTransferWindow(STATE.dayIndex);
+      if (!win.open) {
+        closeModal();
+        toast('🔒 Kỳ chuyển nhượng đã đóng cửa!', 'warn');
+        render();
+        return;
+      }
+      ensureTransferOffers();
+      const offer = STATE.transferOffers.find(o => o.id === offerId);
+      if (!offer || offer.status !== 'pending') { closeModal(); return; }
+      const inp = document.getElementById('counter-price-inp');
+      const ask = Number(parseFloat(inp?.value || '0').toFixed(1));
+      if (!ask || ask <= 0) { toast('Vui lòng nhập mức giá hợp lệ!', 'warn'); return; }
+      const p = playerById(offer.playerId);
+      const buyer = clubById(offer.buyerClubId);
+      if (!p || !buyer) { closeModal(); return; }
+      offer.rounds = (offer.rounds || 0) + 1;
+
+      if (ask > offer.maxWilling) {
+        // Buyer walks away!
+        offer.status = 'withdrawn';
+        offer.note = `${buyer.name} đã rút lui vì mức giá €${ask.toFixed(1)}M vượt khả năng tài chính / không tương xứng.`;
+        closeModal();
+        toast(`🚪 ${buyer.name} đã bỏ cuộc vì mức giá €${ask.toFixed(1)}M quá cao!`, 'warn');
+      } else if (ask <= offer.offerPrice * 1.03 || ask <= offer.maxWilling * 0.90) {
+        // Buyer agrees to the new price — ready to finalize immediately!
+        offer.offerPrice = ask;
+        offer.note = `${buyer.name} đồng ý nâng giá lên €${ask.toFixed(1)}M — bấm "Bán ngay" để chốt deal!`;
+        closeModal();
+        toast(`✅ ${buyer.name} chấp nhận mức giá €${ask.toFixed(1)}M cho ${p.name}! Bấm "Bán" trong Văn phòng để chốt.`, 'success');
+      } else if (offer.rounds >= 2) {
+        // Final take-it-or-leave-it offer
+        const finalBid = Number(Math.min(ask, offer.maxWilling * 0.98).toFixed(1));
+        offer.offerPrice = finalBid;
+        offer.note = `Đề nghị cuối cùng của ${buyer.name}: €${finalBid.toFixed(1)}M.`;
+        closeModal();
+        toast(`📩 ${buyer.name} gửi mức giá cuối cùng: €${finalBid.toFixed(1)}M cho ${p.name}!`, 'info');
+      } else {
+        // Counter halfway
+        const mid = Number(((offer.offerPrice + ask) / 2).toFixed(1));
+        offer.offerPrice = Math.min(mid, Number(offer.maxWilling.toFixed(1)));
+        offer.note = `${buyer.name} nâng giá lên €${offer.offerPrice.toFixed(1)}M và muốn thương lượng thêm.`;
+        closeModal();
+        toast(`💬 ${buyer.name} nâng giá lên €${offer.offerPrice.toFixed(1)}M (thấp hơn €${ask.toFixed(1)}M bạn đòi)!`, 'info');
+      }
+      saveGameState(false);
+      render();
+    }
+
+    function renderTransferOffersInboxHTML() {
+      ensureTransferOffers();
+      const win = getTransferWindow(STATE.dayIndex);
+      const pending = STATE.transferOffers.filter(o => o.status === 'pending');
+      const history = STATE.transferOffers.filter(o => o.status !== 'pending').slice(0, 5);
+      if (!pending.length && !history.length) {
+        return `
+          <div class="mb-4 p-3.5 rounded-2xl bg-slate-900/70 border border-slate-700/70 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div class="text-xs font-black text-sky-300">📬 Thư đề nghị chuyển nhượng (${win.open ? '🟢 ' + win.label : '🔴 ' + win.label})</div>
+              <div class="text-[11px] text-slate-400 mt-0.5">${win.open ? 'Chưa có thư hỏi mua nào. Hãy vào Đội hình rao bán cầu thủ hoặc đá tiếp để các CLB tự gửi đề nghị!' : 'Kỳ chuyển nhượng đang đóng cửa — không thể rao bán hoặc chốt thương vụ.'}</div>
+            </div>
+          </div>
+        `;
+      }
+      return `
+        <div class="mb-4 p-3.5 rounded-2xl bg-slate-950/90 border ${pending.length ? 'border-amber-400/50' : 'border-slate-700/80'} space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="text-xs font-black text-amber-300 uppercase tracking-wider">📬 Thư đề nghị chuyển nhượng (${pending.length} đang chờ)</div>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${win.open ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30' : 'bg-rose-500/20 text-rose-300 border border-rose-400/30'}">${win.open ? '🟢 ' + win.label : '🔴 ' + win.label}</span>
+          </div>
+          ${pending.map(o => {
+            const p = playerById(o.playerId);
+            const buyer = clubById(o.buyerClubId);
+            if (!p || !buyer) return '';
+            return `
+              <div class="p-3 rounded-xl bg-slate-900 border border-slate-700/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div class="min-w-0">
+                  <div class="flex flex-wrap items-center gap-1.5 text-xs font-black text-white">
+                    <span class="px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 text-[10px]">${o.isUnsolicited ? 'CLB hỏi mua' : 'Rao bán'}</span>
+                    <span>${buyer.name}</span>
+                    <span class="text-slate-400">muốn mua</span>
+                    <span class="text-fc-accent">${p.name} (${p.ovr})</span>
+                  </div>
+                  <div class="text-[11px] text-slate-300 mt-0.5">Đề nghị: <b class="text-fc-lime text-xs">€${Number(o.offerPrice).toFixed(1)}M</b> <span class="text-slate-500">(Giá trị TT: €${Number(p.value).toFixed(1)}M)</span></div>
+                  <div class="text-[10px] text-slate-400 italic mt-0.5">${o.note || ''}</div>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                  <button onclick="acceptTransferOffer('${o.id}')" class="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-[11px]">✓ Bán €${Number(o.offerPrice).toFixed(1)}M</button>
+                  <button onclick="openCounterOfferModal('${o.id}')" class="px-3 py-1.5 rounded-lg bg-amber-400/20 hover:bg-amber-400/30 border border-amber-400/40 text-amber-200 font-bold text-[11px]">💰 Trả giá</button>
+                  <button onclick="rejectTransferOffer('${o.id}')" class="px-2.5 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-rose-200 font-bold text-[11px]">✕</button>
+                </div>
+              </div>
+            `;
+          }).join('')}
+          ${history.length ? `
+            <div class="pt-1.5 border-t border-slate-800 space-y-1">
+              ${history.map(o => {
+                const p = playerById(o.playerId);
+                const buyer = clubById(o.buyerClubId);
+                const badge = o.status === 'accepted' ? '✅ Đã bán' : o.status === 'withdrawn' ? '🚪 Rút lui' : o.status === 'rejected' ? '❌ Từ chối' : '⏳ Hết hạn';
+                return `<div class="text-[10px] text-slate-400 flex items-center justify-between gap-2"><span class="truncate"><b>${badge}</b> • ${buyer?.name || 'CLB'} ↔ ${p?.name || 'Cầu thủ'}: ${o.note || ''}</span><span class="shrink-0 font-bold text-slate-500">€${Number(o.offerPrice).toFixed(1)}M</span></div>`;
+              }).join('')}
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+
     function openNegotiationModal(pid) {
       const p = playerById(pid);
       const seller = clubById(p.clubId);
@@ -6889,6 +7212,7 @@
           ${refundBanner}
           ${sackBanner}
           ${jobOffersBanner}
+          ${renderTransferOffersInboxHTML()}
           <div class="mb-4 p-3.5 rounded-2xl bg-gradient-to-r from-amber-950/45 to-slate-900 border border-amber-400/35 flex flex-wrap items-center justify-between gap-3">
             <div>
               <div class="text-xs font-black text-amber-300">🌍 FIFA Club World Cup (32 đội • 4 mùa/lần)</div>
@@ -9201,6 +9525,7 @@
           pinnedLuxuryIds: Array.isArray(STATE.pinnedLuxuryIds) ? STATE.pinnedLuxuryIds : [],
           aiMode: STATE.aiMode || 'standard',
           aiPremiumUnlocked: !!STATE.aiPremiumUnlocked,
+          transferOffers: Array.isArray(STATE.transferOffers) ? STATE.transferOffers.slice(0, 25) : [],
           wageDemandCooldowns: (STATE.wageDemandCooldowns && typeof STATE.wageDemandCooldowns === 'object') ? STATE.wageDemandCooldowns : {},
           suspensions: (STATE.suspensions && typeof STATE.suspensions === 'object') ? STATE.suspensions : {},
           careerChronicle: Array.isArray(STATE.careerChronicle) ? STATE.careerChronicle : [],
