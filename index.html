@@ -2929,8 +2929,8 @@
         const lgId = clubById(STATE.userClubId).league;
         updateStandingRow(lgId, fixture.home, hg, ag);
         updateStandingRow(lgId, fixture.away, ag, hg);
-        // Sim other teams in the same league
-        const others = CLUBS.filter(c => c.league === lgId && c.id !== fixture.home && c.id !== fixture.away);
+        // Sim other teams in the same league (shuffled every round so no team gets stuck!)
+        const others = shuffleArr(CLUBS.filter(c => c.league === lgId && c.id !== fixture.home && c.id !== fixture.away));
         for (let i = 0; i + 1 < others.length; i += 2) {
           const cA = others[i], cB = others[i+1];
           const gA = Math.max(0, Math.round(Math.random() * 2.8 + (cA.ovr - cB.ovr) * 0.09));
@@ -2938,6 +2938,7 @@
           updateStandingRow(lgId, cA.id, gA, gB);
           updateStandingRow(lgId, cB.id, gB, gA);
         }
+        syncLeagueStandingsParity(lgId);
         sortStandings(lgId);
         // Also simulate paired promotion/relegation division so end-of-season swap is realistic!
         const userLgObj = leagueById(lgId);
@@ -2951,6 +2952,7 @@
             updateStandingRow(pairedId, pA.id, pgA, pgB);
             updateStandingRow(pairedId, pB.id, pgB, pgA);
           }
+          syncLeagueStandingsParity(pairedId);
           sortStandings(pairedId);
         }
       }
@@ -3686,6 +3688,38 @@
       else if (gf === ga) { row.d++; row.pts += 1; row.form.push('D'); }
       else { row.l++; row.form.push('L'); }
       if (row.form.length > 5) row.form.shift();
+    }
+
+    function syncLeagueStandingsParity(lgId) {
+      const rows = STATE.standings?.[lgId];
+      if (!Array.isArray(rows) || rows.length < 2) return;
+      const maxP = Math.max(...rows.map(r => Number(r.p || 0)));
+      if (maxP <= 0) return;
+      const avgOvr = rows.reduce((s, r) => s + Number(clubById(r.clubId)?.ovr || 75), 0) / rows.length;
+      let changed = false;
+      rows.forEach(r => {
+        const behind = maxP - Number(r.p || 0);
+        if (behind > 0) {
+          const myOvr = Number(clubById(r.clubId)?.ovr || 75);
+          for (let k = 0; k < behind; k++) {
+            const oppOvr = avgOvr + (Math.random() - 0.5) * 10;
+            const gF = Math.max(0, Math.round(Math.random() * 2.5 + (myOvr - oppOvr) * 0.08));
+            const gA = Math.max(0, Math.round(Math.random() * 2.5 + (oppOvr - myOvr) * 0.08));
+            r.p = Number(r.p || 0) + 1;
+            r.gf = Number(r.gf || 0) + gF;
+            r.ga = Number(r.ga || 0) + gA;
+            if (!Array.isArray(r.form)) r.form = [];
+            if (gF > gA) { r.w = Number(r.w || 0) + 1; r.pts = Number(r.pts || 0) + 3; r.form.push('W'); }
+            else if (gF === gA) { r.d = Number(r.d || 0) + 1; r.pts = Number(r.pts || 0) + 1; r.form.push('D'); }
+            else { r.l = Number(r.l || 0) + 1; r.form.push('L'); }
+            if (r.form.length > 5) r.form.shift();
+          }
+          changed = true;
+        }
+      });
+      if (changed) {
+        rows.sort((a, b) => b.pts - a.pts || (b.gf - b.ga) - (a.gf - a.ga) || b.gf - a.gf);
+      }
     }
 
     function sortStandings(lgId) {
@@ -4970,6 +5004,155 @@
       }
     }
 
+    const FC27_AI_PREMIUM_PRICE = 50.0;
+
+    function getAiMode() {
+      const m = STATE.aiMode || localStorage.getItem('fc27_ai_mode_v1') || 'standard';
+      if (m === 'premium' && !isAiPremiumUnlocked()) return 'standard';
+      return (m === 'fast' || m === 'premium') ? m : 'standard';
+    }
+
+    function isAiPremiumUnlocked() {
+      if (STATE.aiPremiumUnlocked) return true;
+      try {
+        if (localStorage.getItem('fc27_ai_premium_v1') === '1') {
+          STATE.aiPremiumUnlocked = true;
+          return true;
+        }
+      } catch (_) {}
+      return false;
+    }
+
+    function getAiModeMeta(mode = getAiMode()) {
+      if (mode === 'fast') {
+        return {
+          id: 'fast',
+          label: '⚡ AI Tốc độ',
+          shortDesc: 'Nhanh • Ngắn gọn • 1–2 người trả lời',
+          btnCls: 'bg-sky-500/20 border-sky-400/45 text-sky-200 hover:bg-sky-500/30',
+          timeout: 5500,
+          openCount: 2,
+          replyMin: 1,
+          replyRange: 2
+        };
+      }
+      if (mode === 'premium') {
+        return {
+          id: 'premium',
+          label: '👑 AI Premium',
+          shortDesc: 'Trung bình • Dài & chi tiết • Giàu biểu cảm • 3–4 người trả lời',
+          btnCls: 'bg-gradient-to-r from-amber-500/25 via-fuchsia-500/25 to-purple-500/25 border-amber-300/60 text-amber-200 hover:brightness-110',
+          timeout: 16000,
+          openCount: 5,
+          replyMin: 3,
+          replyRange: 2
+        };
+      }
+      return {
+        id: 'standard',
+        label: '✨ AI Chuẩn xác',
+        shortDesc: 'Trung bình • Độ dài vừa phải • 1–3 người trả lời',
+        btnCls: 'bg-purple-500/15 border-purple-400/35 text-purple-200 hover:bg-purple-500/25',
+        timeout: 12000,
+        openCount: 3,
+        replyMin: 1,
+        replyRange: 3
+      };
+    }
+
+    function renderAiModePickerHTML() {
+      const cur = getAiMode();
+      const premOk = isAiPremiumUnlocked();
+      const wealth = Number(STATE.personalWealth || 0);
+      const canBuy = wealth >= FC27_AI_PREMIUM_PRICE;
+      const cards = [
+        {
+          id: 'standard',
+          icon: '✨',
+          name: 'AI Chuẩn xác (Mặc định)',
+          badge: 'Miễn phí',
+          detail: 'Tốc độ: <b>Trung bình</b> • Độ dài: <b>Trung bình</b> (2 câu, tự nhiên, hài nhẹ) • <b>3</b> bình luận mở bài & <b>1–3</b> người trả lời.',
+          ring: cur === 'standard' ? 'border-purple-400 bg-purple-500/15' : 'border-slate-700/80 bg-slate-900/90 hover:border-purple-400/50'
+        },
+        {
+          id: 'fast',
+          icon: '⚡',
+          name: 'AI Tốc độ',
+          badge: 'Miễn phí',
+          detail: 'Tốc độ: <b>Nhanh</b> • Độ dài: <b>Ngắn gọn</b> (1 câu súc tích) • <b>2</b> bình luận mở bài & <b>1–2</b> người trả lời.',
+          ring: cur === 'fast' ? 'border-sky-400 bg-sky-500/15' : 'border-slate-700/80 bg-slate-900/90 hover:border-sky-400/50'
+        },
+        {
+          id: 'premium',
+          icon: '👑',
+          name: 'AI Premium',
+          badge: premOk ? 'Đã sở hữu' : `🔒 €${FC27_AI_PREMIUM_PRICE.toFixed(1)}M`,
+          detail: 'Tốc độ: <b>Trung bình</b> • Độ dài: <b>Dài & chi tiết</b> (3–4 câu, cực giàu biểu cảm & emoji) • <b>5</b> bình luận mở bài & <b>3–4</b> người trả lời!',
+          ring: cur === 'premium' ? 'border-amber-300 bg-gradient-to-r from-amber-500/20 via-fuchsia-500/15 to-purple-500/20' : 'border-amber-400/35 bg-slate-900/90 hover:border-amber-300/70'
+        }
+      ];
+      return `
+        <div class="p-3 rounded-2xl bg-slate-950/95 border border-slate-700 shadow-2xl space-y-2">
+          <div class="flex items-center justify-between px-1">
+            <span class="text-xs font-black text-white">Chọn chế độ AI bình luận</span>
+            <span class="text-[11px] font-bold text-amber-300">Tiền cá nhân: €${wealth.toFixed(1)}M</span>
+          </div>
+          ${cards.map(c => `
+            <button onclick="selectAiMode('${c.id}')" class="w-full text-left p-2.5 rounded-xl border ${c.ring} transition">
+              <div class="flex items-center justify-between gap-2 mb-0.5">
+                <span class="text-xs font-black text-white">${c.icon} ${c.name} ${cur === c.id ? '<span class="text-fc-accent ml-1">✓ Đang dùng</span>' : ''}</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-black ${c.id === 'premium' && !premOk ? (canBuy ? 'bg-amber-400 text-slate-950' : 'bg-rose-500/20 text-rose-300 border border-rose-400/30') : 'bg-slate-800 text-slate-300'}">${c.badge}</span>
+              </div>
+              <div class="text-[11px] text-slate-300 leading-snug">${c.detail}</div>
+            </button>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function toggleAiModePicker() {
+      const box = document.getElementById('ai-mode-picker');
+      if (!box) return;
+      if (box.classList.contains('hidden')) {
+        box.innerHTML = renderAiModePickerHTML();
+        box.classList.remove('hidden');
+      } else {
+        box.classList.add('hidden');
+      }
+      if (typeof AudioFX !== 'undefined' && AudioFX.ui) AudioFX.ui();
+    }
+
+    function selectAiMode(mode) {
+      if (mode === 'premium' && !isAiPremiumUnlocked()) {
+        const wealth = Number(STATE.personalWealth || 0);
+        if (wealth < FC27_AI_PREMIUM_PRICE) {
+          const miss = (FC27_AI_PREMIUM_PRICE - wealth).toFixed(1);
+          toast(`🔒 Chưa đủ tiền túi HLV! Cần €${FC27_AI_PREMIUM_PRICE.toFixed(1)}M để mua AI Premium (bạn đang có €${wealth.toFixed(1)}M, còn thiếu €${miss}M).`, 'warn');
+          return;
+        }
+        // Deduct personal wealth & unlock permanently!
+        STATE.personalWealth = Number((wealth - FC27_AI_PREMIUM_PRICE).toFixed(2));
+        STATE.aiPremiumUnlocked = true;
+        try { localStorage.setItem('fc27_ai_premium_v1', '1'); } catch (_) {}
+        if (typeof AudioFX !== 'undefined' && AudioFX.packPop) AudioFX.packPop();
+        toast(`👑 Đã mua AI Premium vĩnh viễn (-€${FC27_AI_PREMIUM_PRICE.toFixed(1)}M tiền cá nhân)!`, 'success');
+        if (typeof updateHUD === 'function') updateHUD();
+      }
+      STATE.aiMode = mode;
+      try { localStorage.setItem('fc27_ai_mode_v1', mode); } catch (_) {}
+      if (typeof saveGameState === 'function') saveGameState(false);
+
+      const meta = getAiModeMeta(mode);
+      const btn = document.getElementById('ai-news-btn');
+      if (btn) {
+        btn.className = `px-3 py-2.5 rounded-xl border font-bold text-[11px] flex items-center gap-1 cursor-pointer transition ${meta.btnCls}`;
+        btn.innerHTML = `${meta.label} <span class="opacity-70 text-[10px]">▾</span>`;
+      }
+      const box = document.getElementById('ai-mode-picker');
+      if (box) box.classList.add('hidden');
+      toast(`Đã chuyển sang ${meta.label}!`, 'info');
+    }
+
     function openArticleModal(artId) {
       const art = STATE.news.find(a => a.id === artId);
       if (!art) return;
@@ -5030,8 +5213,9 @@
           <div class="my-4 flex flex-wrap gap-2">
             <input id="art-comment-inp" type="text" placeholder="Viết bình luận của bạn với tư cách HLV trưởng..." class="flex-1 min-w-[200px] px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-fc-accent" onkeydown="if(event.key==='Enter') postArticleComment('${art.id}')" />
             <button onclick="postArticleComment('${art.id}')" class="px-4 py-2.5 rounded-xl bg-fc-accent text-slate-950 font-black text-sm">Đăng</button>
-            <span id="ai-news-btn" class="px-3 py-2.5 rounded-xl bg-purple-500/15 border border-purple-400/35 text-purple-200 font-bold text-[11px] flex items-center gap-1">${art._aiLoading ? 'đang bình luận...' : '✨ AI chuẩn xác'}</span>
+            <button id="ai-news-btn" type="button" onclick="toggleAiModePicker()" class="px-3 py-2.5 rounded-xl border font-bold text-[11px] flex items-center gap-1 cursor-pointer transition ${getAiModeMeta().btnCls}">${art._aiLoading ? 'đang bình luận...' : `${getAiModeMeta().label} <span class="opacity-70 text-[10px]">▾</span>`}</button>
           </div>
+          <div id="ai-mode-picker" class="hidden mb-3"></div>
 
           <!-- Live typing indicator while AI reads exact article context -->
           <div id="art-ai-typing" class="${art._aiLoading ? '' : 'hidden'} mb-2.5 px-3.5 py-2 rounded-xl bg-purple-500/10 border border-purple-400/30 text-xs text-purple-200 font-semibold italic animate-pulse">
@@ -5079,7 +5263,8 @@
         replies: []
       };
 
-      const replyCount = 1 + Math.floor(Math.random() * 3);
+      const aiMeta = getAiModeMeta();
+      const replyCount = aiMeta.replyMin + Math.floor(Math.random() * aiMeta.replyRange);
       const pickedPundits = shuffleArr(VERIFIED_PUNDITS).slice(0, replyCount);
 
       if (!useGemini) {
@@ -5108,10 +5293,15 @@
       if (useGemini) {
         const punditList = pickedPundits.map((vp, i) => `${i + 1}. ${vp[0]} (${vp[1]})`).join('; ');
         const hCtx = buildClubHistoryContext(art).promptContext;
+        const _styleRule = aiMeta.id === 'fast'
+          ? 'Mỗi người trả lời NGẮN GỌN (đúng 1 câu súc tích 10–22 chữ, tự nhiên, tiếng Việt).'
+          : aiMeta.id === 'premium'
+            ? 'Mỗi người trả lời DÀI, CHI TIẾT VÀ CỰC KỲ GIÀU BIỂU CẢM (3–4 câu văn đầy đặn, 55–95 chữ, phân tích sắc bén đúng diễn biến bài báo, cực hài hước/cà khịa duyên dáng, xen kẽ 2–3 emoji hợp cảm xúc, tiếng Việt).'
+            : 'Mỗi người trả lời độ dài TRUNG BÌNH (2 câu văn liền mạch, khoảng 30–50 chữ, tự nhiên, vui vẻ, hơi hài hước kèm 1 emoji hợp cảnh, tiếng Việt).';
         callGeminiSmart(
           STATE.geminiApiKey,
-          `Bạn đang đọc ĐÚNG bài báo sau — CHỈ bình luận đúng tên 2 đội bóng, tỉ số và sự kiện có trong bài báo này, TUYỆT ĐỐI KHÔNG tự bịa tên đối thủ khác:\nTiêu đề: "${art.title}"\nTóm tắt: "${art.summary}"\nBối cảnh lịch sử: ${hCtx}\n\nHãy đóng vai ${replyCount} người: ${punditList}. Mỗi người hãy trả lời dài và giàu cảm xúc một chút (2 câu văn liền mạch, khoảng 30–55 chữ, giọng điệu tự nhiên, vui vẻ, hơi hài hước/cà khịa duyên dáng kèm 1 emoji hợp cảnh nếu thích — tiếng Việt, mỗi người đúng 1 dòng, KHÔNG đánh số, KHÔNG ghi tên người nói) để đáp lại bình luận của HLV ${clubById(STATE.userClubId).name}: "${text}".`,
-          12000
+          `Bạn đang đọc ĐÚNG bài báo sau — CHỈ bình luận đúng tên 2 đội bóng, tỉ số và sự kiện có trong bài báo này, TUYỆT ĐỐI KHÔNG tự bịa tên đối thủ khác:\nTiêu đề: "${art.title}"\nTóm tắt: "${art.summary}"\nBối cảnh lịch sử: ${hCtx}\n\nHãy đóng vai ${replyCount} người: ${punditList}. ${_styleRule} Mỗi người đúng 1 dòng, KHÔNG đánh số, KHÔNG ghi tên người nói, để đáp lại bình luận của HLV ${clubById(STATE.userClubId).name}: "${text}".`,
+          aiMeta.timeout
         ).then(({ text: aiReply }) => {
           const lines = aiReply
             ? aiReply.split('\n').map(l => l.replace(/^[-*•\d.\s]+/, '').replace(/^["']|["']$/g, '').trim()).filter(l => l.length > 5)
@@ -5170,11 +5360,17 @@
         return;
       }
       const _hCtxAuto = buildClubHistoryContext(art);
-      const prompt = `Bạn đang đọc ĐÚNG bài báo sau — CHỈ nhắc đến đúng 2 đội bóng, tỉ số và sự kiện có trong bài báo này, TUYỆT ĐỐI KHÔNG tự bịa sang trận đấu hay đối thủ khác:\nTiêu đề: "${art.title}"\nTóm tắt: "${art.summary}"\nBối cảnh lịch sử & các trận trước: ${_hCtxAuto.promptContext}\n\nHãy viết đúng 3 bình luận dài và sống động (mỗi bình luận khoảng 2 câu văn, 30–55 chữ, giàu cảm xúc, hơi hài hước/dí dỏm đúng kiểu fan bóng đá Việt Nam bàn luận sôi nổi, mỗi bình luận 1 dòng, KHÔNG đánh số, KHÔNG markdown, tiếng Việt) dưới bài báo này.`;
+      const aiMeta = getAiModeMeta();
+      const _openStyle = aiMeta.id === 'fast'
+        ? `Hãy viết đúng ${aiMeta.openCount} bình luận NGẮN GỌN (1 câu 10–22 chữ/bình luận, tự nhiên, đúng cảm xúc).`
+        : aiMeta.id === 'premium'
+          ? `Hãy viết đúng ${aiMeta.openCount} bình luận DÀI, CHI TIẾT VÀ CỰC KỲ GIÀU BIỂU CẢM (3–4 câu văn đầy đặn, 55–95 chữ/bình luận, sâu sắc đúng diễn biến bài báo, cực hài hước/dí dỏm, thêm 2–3 emoji hợp cảnh).`
+          : `Hãy viết đúng ${aiMeta.openCount} bình luận độ dài TRUNG BÌNH (2 câu văn, 30–50 chữ/bình luận, giàu cảm xúc, hơi hài hước/dí dỏm đúng kiểu fan bóng đá Việt Nam).`;
+      const prompt = `Bạn đang đọc ĐÚNG bài báo sau — CHỈ nhắc đến đúng 2 đội bóng, tỉ số và sự kiện có trong bài báo này, TUYỆT ĐỐI KHÔNG tự bịa sang trận đấu hay đối thủ khác:\nTiêu đề: "${art.title}"\nTóm tắt: "${art.summary}"\nBối cảnh lịch sử & các trận trước: ${_hCtxAuto.promptContext}\n\n${_openStyle} Mỗi bình luận đúng 1 dòng, KHÔNG đánh số, KHÔNG markdown, tiếng Việt.`;
       try {
-        const { text } = await callGeminiSmart(STATE.geminiApiKey, prompt, 12000);
+        const { text } = await callGeminiSmart(STATE.geminiApiKey, prompt, aiMeta.timeout);
         const lines = text
-          ? text.split('\n').map(l => l.replace(/^[-*•\d.\s]+/, '').trim()).filter(l => l.length > 8).slice(0, 3)
+          ? text.split('\n').map(l => l.replace(/^[-*•\d.\s]+/, '').trim()).filter(l => l.length > 8).slice(0, aiMeta.openCount)
           : [];
         const celebs = shuffleArr(VERIFIED_PUNDITS);
         const added = [];
@@ -5211,7 +5407,7 @@
           const tEl = document.getElementById('art-ai-typing');
           if (tEl) tEl.classList.add('hidden');
           const bEl = document.getElementById('ai-news-btn');
-          if (bEl) bEl.textContent = '✨ AI chuẩn xác';
+          if (bEl) { const m = getAiModeMeta(); bEl.className = `px-3 py-2.5 rounded-xl border font-bold text-[11px] flex items-center gap-1 cursor-pointer transition ${m.btnCls}`; bEl.innerHTML = `${m.label} <span class="opacity-70 text-[10px]">▾</span>`; }
         }
       }
     }
@@ -9003,6 +9199,8 @@
           managerSalary: Number(STATE.managerSalary || 0),
           ownedLuxuryIds: Array.isArray(STATE.ownedLuxuryIds) ? STATE.ownedLuxuryIds : [],
           pinnedLuxuryIds: Array.isArray(STATE.pinnedLuxuryIds) ? STATE.pinnedLuxuryIds : [],
+          aiMode: STATE.aiMode || 'standard',
+          aiPremiumUnlocked: !!STATE.aiPremiumUnlocked,
           wageDemandCooldowns: (STATE.wageDemandCooldowns && typeof STATE.wageDemandCooldowns === 'object') ? STATE.wageDemandCooldowns : {},
           suspensions: (STATE.suspensions && typeof STATE.suspensions === 'object') ? STATE.suspensions : {},
           careerChronicle: Array.isArray(STATE.careerChronicle) ? STATE.careerChronicle : [],
