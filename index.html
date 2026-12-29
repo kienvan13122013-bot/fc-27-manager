@@ -357,7 +357,7 @@
       <!-- Brand + Active Club -->
       <div class="flex items-center gap-3 min-w-0">
         <div class="flex items-center gap-1.5 shrink-0">
-          <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-fc-accent to-fc-lime text-slate-950 font-black flex items-center justify-center text-sm tracking-tighter">FC</div>
+          <div id="fc-admin-logo" oncontextmenu="return false;" style="touch-action:none;-webkit-user-select:none;user-select:none;" class="relative overflow-hidden w-8 h-8 rounded-lg bg-gradient-to-br from-fc-accent to-fc-lime text-slate-950 font-black flex items-center justify-center text-sm tracking-tighter shrink-0 cursor-pointer">FC<div id="fc-admin-prog" style="position:absolute;left:0;bottom:0;height:3px;width:0%;background:#0f172a;opacity:0.75;transition:width 0.1s linear;"></div></div>
           <span class="hidden sm:inline font-black tracking-tight text-sm text-white">27 <span class="text-fc-accent">MGR</span></span>
         </div>
         <div class="h-7 w-px bg-slate-700/80 hidden sm:block"></div>
@@ -382,9 +382,9 @@
       </div>
 
       <!-- Right Controls: Budget + Audio + Gemini API -->
-      <div class="flex items-center gap-2 shrink-0">
-        <div class="px-2.5 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center gap-1.5 text-xs font-bold text-fc-accent" title="Quỹ chuyển nhượng CLB">
-          <i data-lucide="wallet" class="w-3.5 h-3.5"></i>
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0 ml-2">
+        <div onclick="event.stopPropagation()" class="px-2 sm:px-2.5 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs font-bold text-fc-accent shrink-0 whitespace-nowrap" title="Quỹ chuyển nhượng CLB">
+          <i data-lucide="wallet" class="w-3.5 h-3.5 hidden sm:inline"></i>
           <span id="hud-budget">€0M</span>
         </div>
         <button onclick="switchTab('shop')" class="px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 flex items-center gap-1.5 text-xs font-bold text-amber-300 transition" title="Tiền túi cá nhân HLV — Bấm để vào Mua sắm">
@@ -7249,6 +7249,7 @@
       return `
         <div class="space-y-4">
           ${refundBanner}
+          ${renderAdminGiftsBannerHTML()}
           ${sackBanner}
           ${jobOffersBanner}
           ${renderTransferOffersInboxHTML()}
@@ -7733,7 +7734,7 @@
         msgEl.className = `text-[11px] font-bold rounded-lg px-2.5 py-1.5 ${ok ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-400/30' : 'bg-rose-500/15 text-rose-300 border border-rose-400/30'}`;
       };
       if (!rawUser || !pass) { showMsg('Vui lòng nhập đầy đủ tên đăng nhập và mật khẩu!'); return; }
-      const key = rawUser.toLowerCase();
+      const key = rawUser.trim().toLowerCase().replace(/\s+/g, ' ');
       const passHash = hashPassword(pass);
       const db = _fbDb || initFirebaseCloud();
       let deletedCloud = false;
@@ -7975,6 +7976,13 @@
       const doneBtn = () => { if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = oldBtnText; } };
 
       if (authMode === 'register') {
+        // Also double-check leaderboard display name case-insensitively in case doc ID differs
+        if (!cloudData && db) {
+          try {
+            const dupSnap = await db.collection('leaderboard').where('usernameKey', '==', key).limit(1).get().catch(() => null);
+            if (dupSnap && !dupSnap.empty) cloudData = dupSnap.docs[0].data() || { exists: true };
+          } catch (_) {}
+        }
         if (cloudData || accs[key]) {
           doneBtn();
           showAuthErr('Tên đăng nhập này đã tồn tại! Hãy chọn tên khác hoặc chuyển sang Đăng nhập.');
@@ -12426,6 +12434,432 @@
 
       out.push(`🔔 <b>90+${ftAdd}'</b> — ${rpick(ftLines)} Chung cuộc: <b>${h.name} ${hg}–${ag} ${a.name}</b>${penData ? ` (Luân lưu: ${penData.penH}–${penData.penA}, <b>${penData.winner}</b> đi tiếp!)` : ''}.`);
       return out;
+    }
+
+
+    // =========================================================================
+    // ADMIN PANEL (Hold FC logo 7s + Password Gate + Real-Player Gift System)
+    // =========================================================================
+    const FC27_ADMIN_PASS_CODE = '13122013';
+    let _adminHoldTimer = null;
+    let _adminHoldInterval = null;
+    let _adminHoldStart = 0;
+    let _adminFoundUser = null;
+    let _adminGiftTab = 'budget'; // 'budget' | 'player'
+    let _adminSelectedPlayer = null;
+    let _pendingAdminGifts = [];
+    let _adminGiftCheckedAt = 0;
+
+    function attachFcAdminHold() {
+      const el = document.getElementById('fc-admin-logo');
+      if (!el || el._holdBound) return;
+      el._holdBound = true;
+      const prog = () => document.getElementById('fc-admin-prog');
+      const stopHold = () => {
+        if (_adminHoldTimer) { clearTimeout(_adminHoldTimer); _adminHoldTimer = null; }
+        if (_adminHoldInterval) { clearInterval(_adminHoldInterval); _adminHoldInterval = null; }
+        const p = prog();
+        if (p) p.style.width = '0%';
+      };
+      const startHold = () => {
+        stopHold();
+        _adminHoldStart = Date.now();
+        _adminHoldInterval = setInterval(() => {
+          const elapsed = Date.now() - _adminHoldStart;
+          const p = prog();
+          if (p) {
+            const pct = elapsed < 600 ? 0 : Math.min(100, ((elapsed - 600) / 6400) * 100);
+            p.style.width = pct + '%';
+          }
+        }, 100);
+        _adminHoldTimer = setTimeout(() => {
+          stopHold();
+          openAdminPasswordModal();
+        }, 7000);
+      };
+      el.addEventListener('touchstart', startHold, { passive: true });
+      el.addEventListener('touchend', stopHold);
+      el.addEventListener('touchcancel', stopHold);
+      el.addEventListener('touchmove', stopHold);
+      el.addEventListener('mousedown', startHold);
+      el.addEventListener('mouseup', stopHold);
+      el.addEventListener('mouseleave', stopHold);
+      el.addEventListener('contextmenu', (e) => e.preventDefault());
+    }
+    setTimeout(attachFcAdminHold, 300);
+
+    function openAdminPasswordModal() {
+      openModal(`
+        <div class="p-6 max-w-sm mx-auto text-center">
+          <div class="text-4xl mb-2">🛡️</div>
+          <h3 class="text-lg font-black text-white">Khu vực Quản trị viên</h3>
+          <p class="text-xs text-slate-400 mt-1 mb-4">Vui lòng nhập mật khẩu quản trị để truy cập bảng điều khiển và tặng quà người chơi.</p>
+          <input id="admin-pass-inp" type="password" inputmode="numeric" placeholder="Nhập mật khẩu..." class="w-full px-4 py-3 rounded-xl bg-slate-900 border border-slate-700 text-center text-white font-black tracking-widest text-base focus:outline-none focus:border-fc-accent mb-2" onkeydown="if(event.key==='Enter') verifyAdminPassword()" />
+          <div id="admin-pass-err" class="text-xs text-rose-400 font-bold mb-3 hidden"></div>
+          <div class="flex gap-2">
+            <button type="button" onclick="closeModal()" class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm">Hủy</button>
+            <button type="button" onclick="verifyAdminPassword()" class="flex-1 py-2.5 rounded-xl bg-fc-accent text-slate-950 font-black text-sm">Xác nhận</button>
+          </div>
+        </div>
+      `);
+      setTimeout(() => { const i = document.getElementById('admin-pass-inp'); if (i) i.focus(); }, 100);
+    }
+
+    function verifyAdminPassword() {
+      const inp = document.getElementById('admin-pass-inp');
+      const err = document.getElementById('admin-pass-err');
+      const val = String(inp?.value || '').trim();
+      if (val === FC27_ADMIN_PASS_CODE) {
+        if (typeof AudioFX !== 'undefined' && AudioFX.packPop) AudioFX.packPop();
+        openAdminPanelModal();
+      } else {
+        if (err) {
+          err.textContent = '❌ Mật khẩu quản trị không đúng!';
+          err.classList.remove('hidden');
+        }
+        if (inp) { inp.value = ''; inp.focus(); }
+      }
+    }
+
+    async function searchAdminTargetPlayer() {
+      const inp = document.getElementById('admin-target-inp');
+      const resBox = document.getElementById('admin-target-result');
+      const raw = String(inp?.value || '').trim();
+      if (!raw || !resBox) return;
+      const key = raw.toLowerCase().replace(/\s+/g, ' ');
+      resBox.innerHTML = `<div class="text-xs text-sky-300 italic animate-pulse p-2">Đang tìm tài khoản "${raw}" trên máy chủ...</div>`;
+      const db = _fbDb || (typeof initFirebaseCloud === 'function' ? initFirebaseCloud() : null);
+      if (!db) {
+        resBox.innerHTML = `<div class="text-xs text-rose-400 p-2">Không kết nối được Firebase Firestore!</div>`;
+        return;
+      }
+      try {
+        const [lbDoc, svDoc] = await Promise.all([
+          db.collection('leaderboard').doc(key).get().catch(() => null),
+          db.collection('saves').doc(key).get().catch(() => null)
+        ]);
+        let found = null;
+        if ((lbDoc && lbDoc.exists) || (svDoc && svDoc.exists)) {
+          const lb = lbDoc && lbDoc.exists ? lbDoc.data() : {};
+          const sv = svDoc && svDoc.exists ? svDoc.data() : {};
+          found = { key, username: sv.username || lb.username || raw, clubName: sv.clubName || lb.clubName || 'CLB', season: sv.season || lb.season || 1, budget: Number(sv.budget ?? lb.budget ?? 0) };
+        } else {
+          const leg = await db.collection('managers').doc(key).get().catch(() => null);
+          if (leg && leg.exists && leg.data()?.deleted !== true) {
+            const d = leg.data();
+            found = { key, username: d.username || raw, clubName: d.clubName || 'CLB', season: d.season || 1, budget: Number(d.budget || 0) };
+          }
+        }
+        if (!found) {
+          _adminFoundUser = null;
+          resBox.innerHTML = `<div class="p-2.5 rounded-xl bg-rose-500/10 border border-rose-400/30 text-xs text-rose-300">❌ Không tìm thấy người chơi thật có tên đăng nhập <b>"${raw}"</b>!</div>`;
+          return;
+        }
+        _adminFoundUser = found;
+        resBox.innerHTML = `
+          <div class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-400/40 flex items-center justify-between gap-2 text-xs">
+            <div>
+              <div class="font-black text-emerald-300">✅ Đã tìm thấy: ${found.username}</div>
+              <div class="text-slate-300">${found.clubName} • Mùa ${found.season} • Quỹ CLB hiện tại: <b>€${found.budget.toFixed(1)}M</b></div>
+            </div>
+            <span class="px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-200 font-bold text-[10px] whitespace-nowrap shrink-0">Người chơi thật</span>
+          </div>
+        `;
+      } catch (e) {
+        _adminFoundUser = null;
+        resBox.innerHTML = `<div class="text-xs text-rose-400 p-2">Lỗi tra cứu: ${e?.message || 'Unknown'}</div>`;
+      }
+    }
+
+    function getAdminGiftPlayerPool(query = '') {
+      const q = String(query || '').trim().toLowerCase();
+      const seen = new Set();
+      const list = [];
+      const addP = (p, isLeg = false) => {
+        if (!p || !p.name) return;
+        const k = String(p.name).toLowerCase();
+        if (seen.has(k)) return;
+        seen.add(k);
+        list.push({
+          name: p.name,
+          pos: p.pos || 'ST',
+          ovr: Number(p.ovr || 85),
+          value: Number(p.value || 40),
+          age: Number(p.age || 25),
+          pac: Number(p.pac || p.ovr || 85),
+          sho: Number(p.sho || p.ovr || 85),
+          pas: Number(p.pas || p.ovr || 85),
+          dri: Number(p.dri || p.ovr || 85),
+          def: Number(p.def || 60),
+          phy: Number(p.phy || 75),
+          nat: p.nat || 'INT',
+          isLegend: !!isLeg || !!p.isLegend,
+          photo: p.photo || ''
+        });
+      };
+      if (typeof RETIRED_LEGENDS !== 'undefined' && Array.isArray(RETIRED_LEGENDS)) {
+        RETIRED_LEGENDS.forEach(x => addP(x, true));
+      }
+      if (Array.isArray(STATE.players)) {
+        STATE.players.forEach(x => addP(x, !!x.isLegend));
+      }
+      const filtered = q ? list.filter(x => x.name.toLowerCase().includes(q) || x.pos.toLowerCase().includes(q)) : list;
+      return filtered.sort((a, b) => b.ovr - a.ovr).slice(0, 18);
+    }
+
+    function renderAdminPlayerList() {
+      const inp = document.getElementById('admin-player-search');
+      const box = document.getElementById('admin-player-list');
+      if (!box) return;
+      const items = getAdminGiftPlayerPool(inp?.value || '');
+      box.innerHTML = items.map(p => {
+        const active = _adminSelectedPlayer && _adminSelectedPlayer.name === p.name;
+        return `
+          <button type="button" onclick='selectAdminGiftPlayer(${JSON.stringify(p.name)})' class="w-full text-left px-3 py-2 rounded-xl border transition flex items-center justify-between gap-2 ${active ? 'border-fc-accent bg-emerald-500/15' : 'border-slate-800 bg-slate-900 hover:border-slate-600'}">
+            <div class="min-w-0">
+              <div class="text-xs font-black text-white truncate">${p.isLegend ? '👑 ' : ''}${p.name}</div>
+              <div class="text-[10px] text-slate-400">${p.pos} • Giá trị €${p.value.toFixed(1)}M</div>
+            </div>
+            <span class="px-2 py-0.5 rounded-lg bg-slate-800 text-fc-accent font-black text-xs shrink-0">${p.ovr}</span>
+          </button>
+        `;
+      }).join('') || `<div class="text-xs text-slate-400 text-center py-3">Không tìm thấy cầu thủ phù hợp.</div>`;
+    }
+
+    function selectAdminGiftPlayer(name) {
+      const pool = getAdminGiftPlayerPool(name);
+      _adminSelectedPlayer = pool.find(p => p.name === name) || null;
+      renderAdminPlayerList();
+      const sel = document.getElementById('admin-selected-player-lbl');
+      if (sel) sel.textContent = _adminSelectedPlayer ? `Đã chọn: ${_adminSelectedPlayer.name} (OVR ${_adminSelectedPlayer.ovr})` : 'Chưa chọn cầu thủ nào';
+    }
+
+    async function sendAdminGift() {
+      if (!_adminFoundUser) { toast('Hãy tìm & xác nhận tài khoản người chơi thật trước!', 'warn'); return; }
+      const db = _fbDb || (typeof initFirebaseCloud === 'function' ? initFirebaseCloud() : null);
+      if (!db) { toast('Không kết nối được Firebase!', 'warn'); return; }
+      const note = String(document.getElementById('admin-gift-note')?.value || '').trim() || 'Quà tặng từ Quản trị viên FC 27 Manager!';
+      const payload = {
+        toKey: _adminFoundUser.key,
+        toUsername: _adminFoundUser.username,
+        fromAdmin: (typeof currentUser !== 'undefined' && currentUser) ? currentUser : 'Admin',
+        message: note,
+        claimed: false,
+        createdAt: Date.now()
+      };
+      if (_adminGiftTab === 'budget') {
+        const amt = Number(parseFloat(document.getElementById('admin-gift-amount')?.value || '0').toFixed(1));
+        if (!amt || amt <= 0) { toast('Nhập số tiền quỹ CLB hợp lệ (> 0)!', 'warn'); return; }
+        payload.type = 'budget';
+        payload.amount = amt;
+      } else {
+        if (!_adminSelectedPlayer) { toast('Hãy chọn 1 cầu thủ để tặng!', 'warn'); return; }
+        payload.type = 'player';
+        payload.playerData = _adminSelectedPlayer;
+      }
+      payload.giftId = 'g_' + Date.now() + '_' + Math.floor(Math.random() * 99999);
+      let delivered = false;
+      let lastErr = '';
+      // Method A: admin_gifts collection
+      try {
+        await db.collection('admin_gifts').add(payload);
+        delivered = true;
+      } catch (e1) {
+        lastErr = e1?.message || String(e1);
+      }
+      // Method B: Fallback into recipient's existing writable leaderboard/{toKey} or saves/{toKey} doc!
+      if (!delivered) {
+        for (const col of ['leaderboard', 'saves', 'managers']) {
+          try {
+            const ref = db.collection(col).doc(_adminFoundUser.key);
+            const snap = await ref.get().catch(() => null);
+            const curArr = (snap && snap.exists && Array.isArray(snap.data()?.pendingGifts)) ? snap.data().pendingGifts : [];
+            const nextArr = [...curArr.filter(x => x && !x.claimed), payload];
+            await ref.set({ pendingGifts: nextArr }, { merge: true });
+            delivered = true;
+            break;
+          } catch (e2) {
+            lastErr = e2?.message || String(e2);
+          }
+        }
+      }
+      if (delivered) {
+        if (typeof AudioFX !== 'undefined' && AudioFX.packPop) AudioFX.packPop();
+        toast(payload.type === 'budget'
+          ? `🎁 Đã gửi +€${payload.amount}M quỹ CLB cho ${_adminFoundUser.username}!`
+          : `🎁 Đã gửi cầu thủ ${_adminSelectedPlayer.name} (${_adminSelectedPlayer.ovr}) cho ${_adminFoundUser.username}!`, 'success');
+        if (document.getElementById('admin-gift-note')) document.getElementById('admin-gift-note').value = '';
+      } else {
+        toast(`🔒 Firestore đang chặn quyền ghi: ${lastErr}. Hãy thêm rule cho "admin_gifts" trên Firebase Console!`, 'warn');
+      }
+    }
+
+    function openAdminPanelModal(tab = _adminGiftTab) {
+      _adminGiftTab = tab;
+      openModal(`
+        <div class="p-5 max-w-lg mx-auto space-y-3.5 max-h-[85vh] overflow-y-auto">
+          <div class="flex items-center justify-between">
+            <div>
+              <div class="text-[10px] font-black uppercase tracking-wider text-amber-300">🛡️ Bảng Quản Trị Viên</div>
+              <h3 class="text-lg font-black text-white">Tặng quà cho người chơi thật</h3>
+            </div>
+
+          </div>
+
+          <div class="p-3 rounded-2xl bg-slate-900 border border-slate-700 space-y-2">
+            <label class="block text-xs font-bold text-slate-300">1. Nhập tên đăng nhập người chơi muốn tặng</label>
+            <div class="flex gap-2">
+              <input id="admin-target-inp" type="text" value="${_adminFoundUser ? _adminFoundUser.username : ''}" placeholder="VD: Vanbakhi_admin" class="flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:outline-none focus:border-fc-accent" onkeydown="if(event.key==='Enter') searchAdminTargetPlayer()" />
+              <button type="button" onclick="searchAdminTargetPlayer()" class="px-3.5 py-2 rounded-xl bg-sky-500 text-slate-950 font-black text-xs shrink-0">🔍 Tìm</button>
+            </div>
+            <div id="admin-target-result">
+              ${_adminFoundUser ? `<div class="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-400/40 text-xs text-emerald-300 font-bold">✅ Đã chọn: ${_adminFoundUser.username} (${_adminFoundUser.clubName})</div>` : `<div class="text-[11px] text-slate-400">Chỉ tìm tài khoản người chơi thật trên Firebase (không phải HLV máy).</div>`}
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" onclick="openAdminPanelModal('budget')" class="py-2 rounded-xl font-black text-xs border transition ${tab === 'budget' ? 'bg-fc-accent text-slate-950 border-fc-accent' : 'bg-slate-900 text-slate-300 border-slate-700'}">💰 Tặng Tiền CLB</button>
+            <button type="button" onclick="openAdminPanelModal('player')" class="py-2 rounded-xl font-black text-xs border transition ${tab === 'player' ? 'bg-fc-accent text-slate-950 border-fc-accent' : 'bg-slate-900 text-slate-300 border-slate-700'}">⭐ Tặng Cầu thủ</button>
+          </div>
+
+          ${tab === 'budget' ? `
+            <div class="p-3 rounded-2xl bg-slate-900 border border-slate-700 space-y-2.5">
+              <div class="text-xs font-bold text-amber-300">⚠️ Quà này chỉ cộng vào <u>Quỹ chuyển nhượng CLB</u> (không cộng tiền cá nhân HLV).</div>
+              <div class="grid grid-cols-4 gap-1.5">
+                <button type="button" onclick="document.getElementById('admin-gift-amount').value='50'" class="py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-white">+50M</button>
+                <button type="button" onclick="document.getElementById('admin-gift-amount').value='200'" class="py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-white">+200M</button>
+                <button type="button" onclick="document.getElementById('admin-gift-amount').value='500'" class="py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-white">+500M</button>
+                <button type="button" onclick="document.getElementById('admin-gift-amount').value='1000'" class="py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-fc-lime">+1000M</button>
+              </div>
+              <input id="admin-gift-amount" type="number" step="1" min="1" value="100" placeholder="Số tiền (€M)" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm font-black text-fc-accent focus:outline-none focus:border-fc-accent" />
+            </div>
+          ` : `
+            <div class="p-3 rounded-2xl bg-slate-900 border border-slate-700 space-y-2">
+              <input id="admin-player-search" type="text" oninput="renderAdminPlayerList()" placeholder="Tìm cầu thủ / huyền thoại (VD: Pele, Messi, R9...)" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:outline-none focus:border-fc-accent" />
+              <div id="admin-selected-player-lbl" class="text-[11px] font-bold text-fc-accent">${_adminSelectedPlayer ? `Đã chọn: ${_adminSelectedPlayer.name} (OVR ${_adminSelectedPlayer.ovr})` : 'Chưa chọn cầu thủ nào'}</div>
+              <div id="admin-player-list" class="max-h-44 overflow-y-auto space-y-1.5 pr-1"></div>
+            </div>
+          `}
+
+          <input id="admin-gift-note" type="text" placeholder="Lời nhắn kèm theo (tùy chọn)..." class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:outline-none focus:border-fc-accent" />
+          <button type="button" onclick="sendAdminGift()" class="w-full py-3 rounded-xl bg-gradient-to-r from-amber-400 to-fc-lime text-slate-950 font-black text-sm hover:brightness-110 transition">🎁 Gửi quà ngay cho người chơi</button>
+        </div>
+      `);
+      if (tab === 'player') renderAdminPlayerList();
+    }
+
+    async function checkAdminGiftsQuietly(force = false) {
+      if (typeof currentUser === 'undefined' || !currentUser) return;
+      if (!force && (Date.now() - _adminGiftCheckedAt) < 15000) return;
+      _adminGiftCheckedAt = Date.now();
+      const db = _fbDb || (typeof initFirebaseCloud === 'function' ? initFirebaseCloud() : null);
+      if (!db) return;
+      const myKey = String(currentUser).trim().toLowerCase().replace(/\s+/g, ' ');
+      const collected = [];
+      const seenGiftIds = new Set();
+      try {
+        const snap = await db.collection('admin_gifts').where('toKey', '==', myKey).where('claimed', '==', false).get();
+        snap.docs.forEach(d => {
+          const dt = d.data() || {};
+          const gid = dt.giftId || d.id;
+          if (!seenGiftIds.has(gid)) { seenGiftIds.add(gid); collected.push({ docId: d.id, _srcCol: 'admin_gifts', ...dt }); }
+        });
+      } catch (_) {}
+      for (const col of ['leaderboard', 'saves', 'managers']) {
+        try {
+          const d = await db.collection(col).doc(myKey).get();
+          if (d && d.exists && Array.isArray(d.data()?.pendingGifts)) {
+            d.data().pendingGifts.forEach((g, idx) => {
+              if (!g || g.claimed) return;
+              const gid = g.giftId || `${col}_${idx}_${g.createdAt}`;
+              if (!seenGiftIds.has(gid)) { seenGiftIds.add(gid); collected.push({ docId: gid, giftId: gid, _srcCol: col, ...g }); }
+            });
+          }
+        } catch (_) {}
+      }
+      _pendingAdminGifts = collected;
+    }
+
+    async function claimAdminGift(docId) {
+      const g = _pendingAdminGifts.find(x => x.docId === docId);
+      if (!g) return;
+      const db = _fbDb || (typeof initFirebaseCloud === 'function' ? initFirebaseCloud() : null);
+      try {
+        if (db) {
+          if (g._srcCol === 'admin_gifts') {
+            await db.collection('admin_gifts').doc(docId).update({ claimed: true, claimedAt: Date.now() });
+          } else if (g._srcCol && typeof currentUser !== 'undefined' && currentUser) {
+            const myKey = String(currentUser).trim().toLowerCase().replace(/\s+/g, ' ');
+            const ref = db.collection(g._srcCol).doc(myKey);
+            const snap = await ref.get();
+            const arr = (snap.exists && Array.isArray(snap.data()?.pendingGifts)) ? snap.data().pendingGifts : [];
+            const nextArr = arr.filter(x => x && (x.giftId || '') !== (g.giftId || '') && Number(x.createdAt || 0) !== Number(g.createdAt || 0));
+            await ref.set({ pendingGifts: nextArr }, { merge: true });
+          }
+        }
+      } catch (e) {
+        toast('Không thể nhận quà lúc này, thử lại sau!', 'warn');
+        return;
+      }
+      _pendingAdminGifts = _pendingAdminGifts.filter(x => x.docId !== docId);
+      const userClub = clubById(STATE.userClubId);
+      if (g.type === 'budget') {
+        const amt = Number(g.amount || 0);
+        if (userClub) userClub.budget = Number((Number(userClub.budget || 0) + amt).toFixed(1));
+        toast(`🎁 Đã nhận +€${amt.toFixed(1)}M vào Quỹ chuyển nhượng CLB từ Admin!`, 'success');
+      } else if (g.type === 'player' && g.playerData) {
+        const pd = g.playerData;
+        const maxId = (STATE.players || []).reduce((m, p) => Math.max(m, Number(p.id || 0)), 9000);
+        const newP = {
+          id: maxId + 1,
+          name: pd.name,
+          pos: pd.pos || 'ST',
+          ovr: Number(pd.ovr || 85),
+          value: Number(pd.value || 40),
+          wage: Math.max(20, Math.round(Number(pd.ovr || 85) * 1.4)),
+          age: Number(pd.age || 25),
+          pac: Number(pd.pac || pd.ovr || 85),
+          sho: Number(pd.sho || pd.ovr || 85),
+          pas: Number(pd.pas || pd.ovr || 85),
+          dri: Number(pd.dri || pd.ovr || 85),
+          def: Number(pd.def || 60),
+          phy: Number(pd.phy || 75),
+          nat: pd.nat || 'INT',
+          clubId: STATE.userClubId,
+          stamina: 100,
+          form: 8.0,
+          morale: 95,
+          contractYears: 4,
+          isLegend: !!pd.isLegend,
+          photo: pd.photo || '',
+          goals: 0, assists: 0, cleanSheets: 0
+        };
+        STATE.players.push(newP);
+        toast(`🎁 Đã nhận cầu thủ ${newP.name} (OVR ${newP.ovr}) từ Admin!`, 'success');
+      }
+      if (typeof AudioFX !== 'undefined' && AudioFX.packPop) AudioFX.packPop();
+      if (typeof saveGameState === 'function') saveGameState(true);
+      if (typeof updateHUD === 'function') updateHUD();
+      if (typeof render === 'function') render();
+    }
+
+    function renderAdminGiftsBannerHTML() {
+      checkAdminGiftsQuietly(false);
+      if (!_pendingAdminGifts.length) return '';
+      return `
+        <div class="mb-4 p-3.5 rounded-2xl bg-gradient-to-r from-amber-950/70 via-slate-900 to-emerald-950/50 border-2 border-amber-400/70 space-y-2">
+          <div class="text-xs font-black text-amber-300 uppercase tracking-wider">🎁 Quà tặng từ Quản trị viên (${_pendingAdminGifts.length})</div>
+          ${_pendingAdminGifts.map(g => `
+            <div class="p-2.5 rounded-xl bg-slate-950/80 border border-amber-400/30 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div>
+                <div class="font-black text-white">${g.type === 'budget' ? `💰 +€${Number(g.amount).toFixed(1)}M Quỹ chuyển nhượng CLB` : `⭐ Cầu thủ ${g.playerData?.name || ''} (OVR ${g.playerData?.ovr || '?'})`}</div>
+                <div class="text-[11px] text-slate-300 italic">"${g.message || 'Chúc bạn chơi game vui vẻ!'}" — từ <b>${g.fromAdmin || 'Admin'}</b></div>
+              </div>
+              <button type="button" onclick="claimAdminGift('${g.docId}')" class="px-3.5 py-2 rounded-xl bg-amber-400 hover:brightness-110 text-slate-950 font-black text-xs shrink-0">Nhận ngay</button>
+            </div>
+          `).join('')}
+        </div>
+      `;
     }
 
   </script>
