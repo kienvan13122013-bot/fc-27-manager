@@ -3736,8 +3736,8 @@
       // Harder Competitive Difficulty: Tougher AI opponents & realistic home advantage
       const hUser = fx.home === STATE.userClubId;
       const aUser = fx.away === STATE.userClubId;
-      const hDiff = hUser ? -0.35 : (aUser ? 0.80 : 0.15);
-      const aDiff = aUser ? -0.65 : (hUser ? 0.65 : -0.05);
+      const hDiff = hUser ? -0.60 : (aUser ? 1.15 : 0.15);
+      const aDiff = aUser ? -0.90 : (hUser ? 1.00 : -0.05);
       const hg = Math.max(0, Math.round(Math.random() * 2.6 + (hS.att - aS.def) * 0.105 + hDiff));
       const ag = Math.max(0, Math.round(Math.random() * 2.6 + (aS.att - hS.def) * 0.105 + aDiff));
 
@@ -4145,7 +4145,7 @@
         const spType = spRoll < 0.14 ? 'pen' : spRoll < 0.28 ? 'fk' : spRoll < 0.42 ? 'ck' : '';
         const spTag = spType === 'pen' ? ' (Phạt đền 11m)' : spType === 'fk' ? ' (Đá phạt trực tiếp)' : spType === 'ck' ? ' (Từ quả phạt góc)' : '';
         const scorer = pickScorerFromList(hActive, isUserHome ? spType : '');
-        const goalProb = spType === 'pen' ? (isUserHome ? 0.74 : 0.81) : (isUserHome ? 0.31 : 0.37);
+        const goalProb = spType === 'pen' ? (isUserHome ? 0.66 : 0.86) : (isUserHome ? 0.24 : 0.45);
         if (Math.random() < goalProb) {
           lm.hg++;
           if (scorer) {
@@ -4167,7 +4167,7 @@
         const spType = spRoll < 0.14 ? 'pen' : spRoll < 0.28 ? 'fk' : spRoll < 0.42 ? 'ck' : '';
         const spTag = spType === 'pen' ? ' (Phạt đền 11m)' : spType === 'fk' ? ' (Đá phạt)' : spType === 'ck' ? ' (Phạt góc)' : '';
         const scorer = pickScorerFromList(aActive, isUserAway ? spType : '');
-        const goalProb = spType === 'pen' ? (isUserAway ? 0.72 : 0.80) : (isUserAway ? 0.29 : 0.36);
+        const goalProb = spType === 'pen' ? (isUserAway ? 0.64 : 0.85) : (isUserAway ? 0.22 : 0.44);
         if (Math.random() < goalProb) {
           lm.ag++;
           if (scorer) {
@@ -5260,6 +5260,15 @@
         ];
         return p[Math.floor(Math.random() * p.length)];
       }
+      if (typeof getAiMode === 'function' && typeof FC27_AI_EXTENDED_FLAVOR === 'object') {
+        const mNow = getAiMode();
+        if (mNow === 'premium' && FC27_AI_EXTENDED_FLAVOR.premium15Lite.length && Math.random() < 0.75) {
+          return FC27_AI_EXTENDED_FLAVOR.premium15Lite[Math.floor(Math.random() * FC27_AI_EXTENDED_FLAVOR.premium15Lite.length)];
+        }
+        if (mNow === 'fast' && FC27_AI_EXTENDED_FLAVOR.fast15.length && Math.random() < 0.75) {
+          return FC27_AI_EXTENDED_FLAVOR.fast15[Math.floor(Math.random() * FC27_AI_EXTENDED_FLAVOR.fast15.length)];
+        }
+      }
       const gen = [
         `Hahaha nghe sếp chia sẻ câu này tự nhiên thấy đời tươi hẳn luôn! Góc nhìn vừa sâu sắc vừa duyên dáng, đúng là HLV ${clubName} không chỉ giỏi chiến thuật mà còn rất biết cách khuấy động không khí phòng họp báo đấy 🤪`,
         `Chuẩn đét luôn sếp ơi, tôi đọc dưới bài "${String(art?.title || '').slice(0, 40)}..." mà gật gù lia lịa! Nói câu nào thấm câu đó, fan ở dưới đang thả tim rần rần ủng hộ quan điểm này rồi đây 🔥`,
@@ -5327,6 +5336,27 @@
       }
     }
 
+    // Build Stamp: FC27 Manager v27.4.9 (2026-12-29) — Difficulty +45% • AI Speed 1.5 • AI Premium 1.5 Lite • Transfer Offer Inbox
+    const FC27_BUILD_VERSION = 'v27.4.9';
+    const FC27_AI_EXTENDED_FLAVOR = {
+      fast15: [
+        'Trận này đá cuốn thật sự, nhịp độ cao từ đầu tới cuối xem không chớp mắt luôn!',
+        'Cầu thủ hai bên hôm nay chạy như gắn thêm động cơ phản lực vậy, quá mãn nhãn!',
+        'Cách đọc trận đấu của HLV phải nói là tỉnh táo cực kỳ, đúng thời điểm vàng!',
+        'Cục diện thay đổi nhanh như lật bánh tráng, fan ngồi trước màn hình mà tim đập rộn ràng!',
+        'Chiến thuật này phát huy tối đa hiệu quả, đối thủ gần như không kịp trở tay luôn!',
+        'Thế trận chặt chẽ nhưng đầy bất ngờ, đúng chất một cuộc đấu đỉnh cao đáng xem!'
+      ],
+      premium15Lite: [
+        'Ôi giời ơi, nếu bóng đá là một bộ môn nghệ thuật thì trận đấu này chắc chắn xứng đáng được treo trang trọng ở bảo tàng Louvre mất thôi! Từng pha lên bóng sắc như dao cạo, từng nhịp chuyển trạng thái mượt mà đến mức khiến bình luận viên cũng phải tạm dừng để uống một ngụm nước lấy lại bình tĩnh, còn đối thủ thì chỉ biết ngơ ngác nhìn bảng tỉ số mà tự hỏi hôm nay mình quên mang sách giáo khoa phòng ngự ở nhà hay sao ấy 😂🔥',
+        'Đúng là đẳng cấp vượt trội không thể che giấu đi đâu được nữa rồi! Ngay cả khi đối thủ đã giăng sẵn cả một "bức tường bê tông cốt thép" trước khung thành thì các học trò của HLV vẫn biết cách tìm ra kẽ hở nhỏ nhất để tung đòn kết liễu ngọt xớt. Xem xong trận này xong tôi dám cá phòng truyền thống câu lạc bộ lại sắp phải gọi thợ mộc đóng thêm tủ kính mới để kê cho đủ cúp rồi đấy 🏆🤪',
+        'Nói thật lòng không nịnh đâu nhé, tinh thần thi đấu và sự gắn kết của cả tập thể trong giai đoạn này đúng là thứ vũ khí đáng sợ nhất giải đấu! Mỗi khi khó khăn ập đến là y như rằng có người tỏa sáng đúng lúc, cứ như kịch bản do đạo diễn Hollywood viết sẵn vậy. Kiểu này mấy ông đối thủ cạnh tranh trước khi đá gặp đội nhà chắc phải mở nhạc thiền trấn tĩnh tâm lý trước ba ngày mất thôi 😄✨',
+        'Nhìn cách ban huấn luyện xoay chuyển cục diện trận đấu mà tôi chỉ biết đứng dậy vỗ tay bôm bốp luôn! Không hề nóng vội, không bị cuốn theo tiểu xảo hay áp lực từ khán đài, cứ lầm lũi kiểm soát từng mét cỏ rồi tung cú đấm quyết định đúng giây phút người ta ít ngờ tới nhất. Đây chính xác là dấu hiệu của một tập thể sinh ra để viết nên lịch sử chứ không phải chỉ để tham dự cho vui đâu nhé 🔥',
+        'Hàng vạn khán giả trên khán đài hôm nay chắc chắn không hề tiếc một đồng tiền vé nào đâu! Cả đội đã cống hiến một màn trình diễn đầy cảm xúc, vừa máu lửa quyết liệt lại vừa có những khoảnh khắc ngẫu hứng khiến người xem phải bật cười thích thú. Giữ nguyên ngọn lửa này thì không chỉ mùa giải năm nay mà cả vài năm tới giải đấu vẫn sẽ phải dè chừng cái tên này đấy! 🌟',
+        'Chuyện gì thế này trời, tôi phải dụi mắt ba lần mới tin nổi độ lì lợm của toàn đội! Áp lực đè nặng như núi, đối thủ chơi rát như chung kết thế giới, vậy mà từng đường chuyền vẫn chính xác đến từng centimet. Nếu có giải thưởng cho đội bóng khiến người hâm mộ vừa đau tim vừa hạnh phúc nhất mùa giải thì chiếc cúp vàng chắc chắn phải trao thẳng không cần bầu chọn luôn rồi 😂🏆'
+      ]
+    };
+
     const FC27_AI_PREMIUM_PRICE = 50.0;
 
     function getAiMode() {
@@ -5350,10 +5380,10 @@
       if (mode === 'fast') {
         return {
           id: 'fast',
-          label: '⚡ AI Tốc độ',
-          shortDesc: 'Nhanh • Ngắn gọn • 1–2 người trả lời',
+          label: '⚡ AI Tốc độ 1.5',
+          shortDesc: 'Nhanh (-10% tốc độ) • Dài hơn chút • 1–2 người trả lời',
           btnCls: 'bg-sky-500/20 border-sky-400/45 text-sky-200 hover:bg-sky-500/30',
-          timeout: 5500,
+          timeout: 6050,
           openCount: 2,
           replyMin: 1,
           replyRange: 2
@@ -5362,10 +5392,10 @@
       if (mode === 'premium') {
         return {
           id: 'premium',
-          label: '👑 AI Premium',
-          shortDesc: 'Trung bình • Dài & chi tiết • Giàu biểu cảm • 3–4 người trả lời',
+          label: '👑 AI Premium 1.5 Lite',
+          shortDesc: 'Chi tiết hơn (-10% tốc độ) • Văn hay & sâu sắc • 3–4 người trả lời',
           btnCls: 'bg-gradient-to-r from-amber-500/25 via-fuchsia-500/25 to-purple-500/25 border-amber-300/60 text-amber-200 hover:brightness-110',
-          timeout: 16000,
+          timeout: 17600,
           openCount: 5,
           replyMin: 3,
           replyRange: 2
@@ -5400,17 +5430,17 @@
         {
           id: 'fast',
           icon: '⚡',
-          name: 'AI Tốc độ',
+          name: 'AI Tốc độ 1.5',
           badge: 'Miễn phí',
-          detail: 'Tốc độ: <b>Nhanh</b> • Độ dài: <b>Ngắn gọn</b> (1 câu súc tích) • <b>2</b> bình luận mở bài & <b>1–2</b> người trả lời.',
+          detail: 'Tốc độ: <b>Nhanh (-10% so với bản cũ)</b> • Độ dài: <b>Dài hơn một chút</b> (1–2 câu tự nhiên, 20–35 chữ) • <b>2</b> bình luận mở bài & <b>1–2</b> người trả lời.',
           ring: cur === 'fast' ? 'border-sky-400 bg-sky-500/15' : 'border-slate-700/80 bg-slate-900/90 hover:border-sky-400/50'
         },
         {
           id: 'premium',
           icon: '👑',
-          name: 'AI Premium',
+          name: 'AI Premium 1.5 Lite',
           badge: premOk ? 'Đã sở hữu' : `🔒 €${FC27_AI_PREMIUM_PRICE.toFixed(1)}M`,
-          detail: 'Tốc độ: <b>Trung bình</b> • Độ dài: <b>Dài & chi tiết</b> (3–4 câu, cực giàu biểu cảm & emoji) • <b>5</b> bình luận mở bài & <b>3–4</b> người trả lời!',
+          detail: 'Tốc độ: <b>Chậm hơn 10%</b> • Độ dài: <b>Dài, sắc sảo & văn hay hơn hẳn</b> (3–4 câu, ví von duyên dáng, cực giàu biểu cảm & emoji) • <b>5</b> bình luận mở bài & <b>3–4</b> người trả lời!',
           ring: cur === 'premium' ? 'border-amber-300 bg-gradient-to-r from-amber-500/20 via-fuchsia-500/15 to-purple-500/20' : 'border-amber-400/35 bg-slate-900/90 hover:border-amber-300/70'
         }
       ];
@@ -5617,9 +5647,9 @@
         const punditList = pickedPundits.map((vp, i) => `${i + 1}. ${vp[0]} (${vp[1]})`).join('; ');
         const hCtx = buildClubHistoryContext(art).promptContext;
         const _styleRule = aiMeta.id === 'fast'
-          ? 'Mỗi người trả lời NGẮN GỌN (đúng 1 câu súc tích 10–22 chữ, tự nhiên, tiếng Việt).'
+          ? 'Mỗi người trả lời nhanh gọn nhưng đầy đủ ý hơn một chút (1–2 câu văn tự nhiên, khoảng 20–35 chữ, có cảm xúc nhẹ nhàng, tiếng Việt).'
           : aiMeta.id === 'premium'
-            ? 'Mỗi người trả lời DÀI, CHI TIẾT VÀ CỰC KỲ GIÀU BIỂU CẢM (3–4 câu văn đầy đặn, 55–95 chữ, phân tích sắc bén đúng diễn biến bài báo, cực hài hước/cà khịa duyên dáng, xen kẽ 2–3 emoji hợp cảm xúc, tiếng Việt).'
+            ? 'Mỗi người trả lời DÀI, CỰC KỲ SẮC SẢO VÀ GIÀU CHẤT VĂN (3–4 câu văn mượt mà 60–105 chữ, phân tích sâu sắc đúng diễn biến trong bài báo, ví von hài hước/cà khịa thông minh như BLV hàng đầu, xen kẽ 2–3 emoji thật hợp cảm xúc, tiếng Việt).'
             : 'Mỗi người trả lời độ dài TRUNG BÌNH (2 câu văn liền mạch, khoảng 30–50 chữ, tự nhiên, vui vẻ, hơi hài hước kèm 1 emoji hợp cảnh, tiếng Việt).';
         callGeminiSmart(
           STATE.geminiApiKey,
@@ -5685,9 +5715,9 @@
       const _hCtxAuto = buildClubHistoryContext(art);
       const aiMeta = getAiModeMeta();
       const _openStyle = aiMeta.id === 'fast'
-        ? `Hãy viết đúng ${aiMeta.openCount} bình luận NGẮN GỌN (1 câu 10–22 chữ/bình luận, tự nhiên, đúng cảm xúc).`
+        ? `Hãy viết đúng ${aiMeta.openCount} bình luận súc tích nhưng dài hơn chút (1–2 câu tự nhiên, 20–35 chữ/bình luận, đúng cảm xúc).`
         : aiMeta.id === 'premium'
-          ? `Hãy viết đúng ${aiMeta.openCount} bình luận DÀI, CHI TIẾT VÀ CỰC KỲ GIÀU BIỂU CẢM (3–4 câu văn đầy đặn, 55–95 chữ/bình luận, sâu sắc đúng diễn biến bài báo, cực hài hước/dí dỏm, thêm 2–3 emoji hợp cảnh).`
+          ? `Hãy viết đúng ${aiMeta.openCount} bình luận DÀI, SẮC SẢO VÀ GIÀU CHẤT VĂN (3–4 câu văn mượt mà 60–105 chữ/bình luận, ví von thông minh, hài hước duyên dáng như chuyên gia/fan ruột, thêm 2–3 emoji hợp cảnh).`
           : `Hãy viết đúng ${aiMeta.openCount} bình luận độ dài TRUNG BÌNH (2 câu văn, 30–50 chữ/bình luận, giàu cảm xúc, hơi hài hước/dí dỏm đúng kiểu fan bóng đá Việt Nam).`;
       const prompt = `Bạn đang đọc ĐÚNG bài báo sau — CHỈ nhắc đến đúng 2 đội bóng, tỉ số và sự kiện có trong bài báo này, TUYỆT ĐỐI KHÔNG tự bịa sang trận đấu hay đối thủ khác:\nTiêu đề: "${art.title}"\nTóm tắt: "${art.summary}"\nBối cảnh lịch sử & các trận trước: ${_hCtxAuto.promptContext}\n\n${_openStyle} Mỗi bình luận đúng 1 dòng, KHÔNG đánh số, KHÔNG markdown, tiếng Việt.`;
       try {
