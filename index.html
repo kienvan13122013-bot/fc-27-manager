@@ -1660,6 +1660,18 @@
 
     // Comprehensive real-life squad pack for all major clubs (no fake fillers!)
     const EXTRA_REAL_PLAYERS = [
+      // --- 10 NEW ADDED STARS & WONDERKIDS ---
+      ['Estêvão Willian','RW',19,'Brazil','🇧🇷',176,68,'che',79,86,74,77,85,38,60,55,null],
+      ['Samu Aghehowa','ST',22,'Tây Ban Nha','🇪🇸',193,90,'por',81,82,81,64,74,36,88,42,null],
+      ['Adam Wharton','CDM',22,'Anh','🏴󠁧󠁢󠁥󠁮󠁧󠁿',182,74,'cry',80,71,66,83,79,77,74,45,null],
+      ['Morgan Gibbs-White','CAM',26,'Anh','🏴󠁧󠁢󠁥󠁮󠁧󠁿',178,74,'nfo',82,80,76,83,84,62,75,48,null],
+      ['Anthony Elanga','RW',24,'Thụy Điển','🇸🇪',178,71,'nfo',80,92,75,74,80,44,68,36,null],
+      ['Samuele Ricci','CDM',25,'Ý','🇮🇹',181,74,'mil',81,73,65,83,79,78,75,38,null],
+      ['Claudio Echeverri','CAM',20,'Argentina','🇦🇷',171,64,'mci',77,83,73,77,84,42,58,28,null],
+      ['Jobe Bellingham','CM',21,'Anh','🏴󠁧󠁢󠁥󠁮󠁧󠁿',191,80,'sun',77,76,72,76,77,71,82,30,null],
+      ['Franco Mastantuono','CAM',19,'Argentina','🇦🇷',177,70,'rma',76,79,74,78,82,45,62,32,null],
+      ['Antony','RW',26,'Brazil','🇧🇷',174,63,'mun',80,83,75,76,85,48,66,26,null],
+
       // --- REAL MADRID (rma) ---
       ['Thibaut Courtois','GK',34,'Bỉ','🇧🇪',200,96,'rma',89,46,20,76,40,46,85,35,192119],
       ['Dani Carvajal','RB',34,'Tây Ban Nha','🇪🇸',173,73,'rma',85,78,56,79,80,82,81,18,204963],
@@ -3603,6 +3615,25 @@
       const keepPlayers = [];
       STATE.players.forEach(p => {
         p.goals = 0; p.assists = 0; p.cleanSheets = 0;
+        // AI / unowned players also develop OVR each season so the league never goes out-of-meta!
+        if (p.clubId !== STATE.userClubId && !p.isLegend) {
+          const curOvr = Number(p.ovr || 75);
+          const age = Number(p.age || 25);
+          let gain = 0;
+          if (age <= 21) gain = 2 + (Math.random() < 0.65 ? 1 : 0);
+          else if (age <= 25) gain = 1 + (Math.random() < 0.55 ? 1 : 0);
+          else if (age <= 29) gain = Math.random() < 0.60 ? 1 : 0;
+          else gain = Math.random() < 0.30 ? 1 : 0;
+          if (gain > 0 && curOvr < 96) {
+            const nextOvr = Math.min(96, curOvr + gain);
+            const d = nextOvr - curOvr;
+            p.ovr = nextOvr;
+            ['pac','sho','pas','dri','def','phy'].forEach(st => {
+              if (typeof p[st] === 'number') p[st] = Math.min(99, p[st] + d);
+            });
+            if (typeof p.value === 'number') p.value = Number((p.value * (1 + d * 0.08)).toFixed(1));
+          }
+        }
         if (p.clubId === STATE.userClubId && !p.isLegend) {
           p.contractYears = Math.max(0, (p.contractYears ?? 3) - 1);
           if (p.contractYears === 1 && !STATE._pendingDrama) {
@@ -9010,8 +9041,53 @@
         : it.price >= 5 ? 'Phiên bản cao cấp được ưa chuộng nhất bởi các danh thủ và HLV hàng đầu.'
         : 'Lựa chọn tinh tế để khởi đầu bộ sưu tập tài sản cá nhân của HLV.';
       const desc = `${it.name} do ${maker} (${origin}) chế tác — ${baseDesc} ${tierLine} Khi sở hữu, bạn nhận ngay +1 niềm tin từ Ban lãnh đạo, tính vào tổng bộ sưu tập Showroom và có thể ghim khoe trực tiếp trên BXH HLV Online.`;
-      const uniqueDesc = LUXURY_DESCRIPTIONS[it.id] || desc;
-      return { maker, origin, rating, reviews, catLabel, warranty, desc: uniqueDesc };
+      const coreDesc = LUXURY_DESCRIPTIONS[it.id] || desc;
+      const hashNum = String(it.id || 'x').split('').reduce((a, ch) => a + ch.charCodeAt(0) * 7, 0);
+      const luxTierLine = it.price >= 100
+        ? `Với mức định giá €${it.price.toFixed(2)}M, đây là vật phẩm thuộc tầng đỉnh cao hiếm có bậc nhất toàn hệ thống — chỉ những HLV thực sự thống trị giải đấu nhiều mùa liên tiếp mới đủ tài sản cá nhân để đưa cái tên này về bộ sưu tập riêng.`
+        : it.price >= 20
+          ? `Ở ngưỡng giá €${it.price.toFixed(2)}M, món đồ này nằm trong nhóm tài sản biểu tượng dành cho giới thượng lưu thể thao, vừa thể hiện gu thẩm mỹ riêng biệt vừa tạo dấu ấn cực mạnh mỗi khi bạn ghim lên bảng xếp hạng Online.`
+          : it.price >= 2
+            ? `Sở hữu mức giá €${it.price.toFixed(2)}M, sản phẩm là sự lựa chọn lý tưởng để nâng tầm bộ sưu tập của một nhà cầm quân đang trên đà thăng hoa — cân bằng hoàn hảo giữa giá trị lịch sử, độ hoàn thiện thủ công và tính biểu tượng.`
+            : `Mức giá €${it.price.toFixed(2)}M khiến đây trở thành mảnh ghép khởi đầu hoàn hảo trong hành trình xây dựng đế chế xa xỉ cá nhân của bạn — dễ tiếp cận hơn các món Endgame nhưng vẫn giữ trọn chất lượng nguyên bản từ ${maker}.`;
+
+      const catCraft = {
+        watch: [
+          `Tại xưởng chế tác ở ${origin}, từng chi tiết nhỏ nhất như bánh răng cân bằng, chân kính hồng ngọc, kim giờ đánh bóng và vòng bezel đều trải qua hàng trăm giờ kiểm định nghiêm ngặt dưới kính hiển vi trước khi đóng dấu xuất xưởng cho ${it.name}.`,
+          `Cảm giác lên tay của ${it.name} không đơn thuần chỉ là xem giờ — đó là tiếng tích tắc cơ khí chuẩn xác đồng hành cùng bạn trong phòng họp báo sau trận đại chiến, trên chuyến bay đêm Champions League hay khi nâng cao chiếc cúp vô địch trước hàng vạn khán giả.`,
+          `Hộp đựng nguyên bản đi kèm đầy đủ giấy chứng nhận xuất xứ từ ${maker}, sổ hướng dẫn đa ngôn ngữ, thẻ bảo hành chính hãng (${warranty}) và biên bản kiểm định chống nước/chống từ trường tiêu chuẩn quốc tế.`
+        ],
+        car: [
+          `Mỗi chiếc ${it.name} rời nhà máy ${maker} tại ${origin} đều là kết tinh của hàng nghìn giờ thử nghiệm hầm gió khí động học, tinh chỉnh khung gầm trên những cung đường khắc nghiệt nhất và hoàn thiện thủ công khoang nội thất theo tiêu chuẩn cá nhân hóa cao cấp.`,
+          `Từ khoảnh khắc bấm nút khởi động, cách vô-lăng phản hồi từng gờ mặt đường cho tới độ bám cua đầy tự tin và sự cân bằng giữa sức mạnh bùng nổ với độ êm ái khi chạy đường trường đều khiến ${it.name} mang cá tính hoàn toàn tách biệt.`,
+          `Bàn giao kèm đầy đủ bộ chìa khóa dự phòng chính hãng, hồ sơ lịch sử bảo dưỡng định kỳ tại trung tâm ủy quyền ${maker}, bộ phụ kiện chăm sóc sơn/da chuyên dụng và gói bảo hành đặc quyền ${warranty}.`
+        ],
+        house: [
+          `Không gian của ${it.name} được thiết kế theo triết lý riêng tư tuyệt đối, tối ưu hóa ánh sáng tự nhiên suốt bốn mùa, sử dụng đá cẩm thạch nhập khẩu, gỗ quý xử lý thủ công cùng hệ thống điều hòa không khí – an ninh đa lớp chuẩn thượng lưu tại ${origin}.`,
+          `Đây không chỉ là nơi nghỉ ngơi sau những vòng đấu nghẹt thở mà còn là không gian lý tưởng để tiếp đón ban huấn luyện, bạn bè thân thiết và tổ chức những buổi tiệc ăn mừng danh hiệu đáng nhớ trong khung cảnh đắt giá bậc nhất.`,
+          `Pháp lý minh bạch trọn đời, hồ sơ kiến trúc – nội thất đầy đủ từ ${maker}, đi kèm dịch vụ quản gia, bảo trì cảnh quan sân vườn và gói bảo hành hạ tầng cao cấp ${warranty}.`
+        ],
+        aircraft: [
+          `Được chế tạo và kiểm định theo những tiêu chuẩn an toàn hàng không khắt khe nhất của ${maker} (${origin}), ${it.name} sở hữu hệ thống điện tử hàng không hiện đại, khả năng giảm ồn vượt trội và áp suất khoang tối ưu giúp hạn chế mệt mỏi trên các hành trình dài.`,
+          `Từ ghế da hạng nhất ngả phẳng hoàn toàn, bàn làm việc chiến thuật riêng tư, kết nối Internet vệ tinh ổn định trên tầng mây cho tới khu vực phục vụ ẩm thực cá nhân — mọi chuyến di chuyển giữa các trận đấu lớn đều trở nên nhẹ nhàng như đang nghỉ dưỡng.`,
+          `Bàn giao trọn bộ nhật ký kỹ thuật bay, lịch bảo dưỡng chính hãng tại các trung tâm dịch vụ toàn cầu, bộ trang bị cứu sinh đạt chuẩn quốc tế và gói hậu mãi ${warranty}.`
+        ],
+        other: [
+          `Thuộc phân khúc siêu phẩm sưu tầm đặc biệt do ${maker} (${origin}) bảo chứng, ${it.name} được thẩm định kỹ lưỡng về độ nguyên bản, tình trạng bảo quản và tính khan hiếm trên thị trường quốc tế trước khi mở bán tại luxmarket.fc27.shop.`,
+          `Giá trị thực sự của những tài sản như ${it.name} không chỉ nằm ở con số trên hóa đơn, mà còn ở câu chuyện độc đáo phía sau, sự riêng tư tuyệt đối và vị thế không thể trộn lẫn mỗi khi xuất hiện trong bộ sưu tập của bạn.`,
+          `Đi kèm đầy đủ chứng thư xác thực độc bản, dịch vụ tư vấn vận hành/bảo quản trọn gói từ đội ngũ chuyên gia và chính sách bảo đảm ${warranty}.`
+        ]
+      };
+
+      const craftSet = catCraft[it.cat] || catCraft.other;
+      const closingOptions = [
+        `Nếu bạn đang tìm kiếm một món đồ vừa có chiều sâu câu chuyện thực tế ngoài đời, vừa tạo điểm nhấn không thể nhầm lẫn trong hồ sơ HLV, ${it.name} chắc chắn là cái tên rất đáng để xuống tiền ngay hôm nay.`,
+        `Một khi đã sở hữu, bạn có thể ghim trực tiếp ${it.name} lên mục Showroom trong BXH Online để cộng đồng người chơi FC 27 cùng chiêm ngưỡng bộ sưu tập xa xỉ của riêng bạn.`,
+        `Số lượng giao dịch cho ${it.name} luôn ở mức giới hạn — hãy cân nhắc số dư cá nhân hiện tại trước khi chốt đơn để tiếp tục mở rộng kho báu độc bản của mình!`
+      ];
+      const closingLine = closingOptions[hashNum % closingOptions.length];
+      const fullLongDesc = `${coreDesc}\n\n🏛️ Di sản & Chế tác (${maker} • ${origin}):\n${craftSet[0]}\n\n✨ Trải nghiệm thực tế khi sở hữu:\n${craftSet[1]}\n\n📦 Giá trị & Bàn giao chính hãng:\n${craftSet[2]} ${luxTierLine} ${closingLine}`;
+      return { maker, origin, rating, reviews, catLabel, warranty, desc: fullLongDesc };
     }
 
     function canonLuxImgKey(u) {
@@ -9253,7 +9329,7 @@
             <!-- Seller description -->
             <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">
               <div class="text-xs font-black text-slate-800">📝 Giới thiệu từ người bán chính hãng</div>
-              <p class="text-xs text-slate-600 leading-relaxed">${meta.desc}</p>
+              <p class="text-xs text-slate-600 leading-relaxed whitespace-pre-line">${meta.desc}</p>
             </div>
 
             <!-- Specifications table -->
@@ -12647,10 +12723,10 @@
         claimed: false,
         createdAt: Date.now()
       };
-      if (_adminGiftTab === 'budget') {
+      if (_adminGiftTab === 'budget' || _adminGiftTab === 'deduct') {
         const amt = Number(parseFloat(document.getElementById('admin-gift-amount')?.value || '0').toFixed(1));
         if (!amt || amt <= 0) { toast('Nhập số tiền quỹ CLB hợp lệ (> 0)!', 'warn'); return; }
-        payload.type = 'budget';
+        payload.type = _adminGiftTab === 'deduct' ? 'deduct_budget' : 'budget';
         payload.amount = amt;
       } else {
         if (!_adminSelectedPlayer) { toast('Hãy chọn 1 cầu thủ để tặng!', 'warn'); return; }
@@ -12685,9 +12761,11 @@
       }
       if (delivered) {
         if (typeof AudioFX !== 'undefined' && AudioFX.packPop) AudioFX.packPop();
-        toast(payload.type === 'budget'
-          ? `🎁 Đã gửi +€${payload.amount}M quỹ CLB cho ${_adminFoundUser.username}!`
-          : `🎁 Đã gửi cầu thủ ${_adminSelectedPlayer.name} (${_adminSelectedPlayer.ovr}) cho ${_adminFoundUser.username}!`, 'success');
+        toast(payload.type === 'deduct_budget'
+          ? `➖ Đã gửi lệnh trừ -€${payload.amount}M quỹ CLB cho ${_adminFoundUser.username}!`
+          : payload.type === 'budget'
+            ? `🎁 Đã gửi +€${payload.amount}M quỹ CLB cho ${_adminFoundUser.username}!`
+            : `🎁 Đã gửi cầu thủ ${_adminSelectedPlayer.name} (${_adminSelectedPlayer.ovr}) cho ${_adminFoundUser.username}!`, payload.type === 'deduct_budget' ? 'warn' : 'success');
         if (document.getElementById('admin-gift-note')) document.getElementById('admin-gift-note').value = '';
       } else {
         toast(`🔒 Firestore đang chặn quyền ghi: ${lastErr}. Hãy thêm rule cho "admin_gifts" trên Firebase Console!`, 'warn');
@@ -12717,12 +12795,24 @@
             </div>
           </div>
 
-          <div class="grid grid-cols-2 gap-2">
-            <button type="button" onclick="openAdminPanelModal('budget')" class="py-2 rounded-xl font-black text-xs border transition ${tab === 'budget' ? 'bg-fc-accent text-slate-950 border-fc-accent' : 'bg-slate-900 text-slate-300 border-slate-700'}">💰 Tặng Tiền CLB</button>
-            <button type="button" onclick="openAdminPanelModal('player')" class="py-2 rounded-xl font-black text-xs border transition ${tab === 'player' ? 'bg-fc-accent text-slate-950 border-fc-accent' : 'bg-slate-900 text-slate-300 border-slate-700'}">⭐ Tặng Cầu thủ</button>
+          <div class="grid grid-cols-3 gap-1.5">
+            <button type="button" onclick="openAdminPanelModal('budget')" class="py-2 rounded-xl font-black text-[11px] border transition ${tab === 'budget' ? 'bg-fc-accent text-slate-950 border-fc-accent' : 'bg-slate-900 text-slate-300 border-slate-700'}">💰 Cộng Tiền</button>
+            <button type="button" onclick="openAdminPanelModal('deduct')" class="py-2 rounded-xl font-black text-[11px] border transition ${tab === 'deduct' ? 'bg-rose-500 text-white border-rose-400' : 'bg-slate-900 text-slate-300 border-slate-700'}">➖ Trừ Tiền</button>
+            <button type="button" onclick="openAdminPanelModal('player')" class="py-2 rounded-xl font-black text-[11px] border transition ${tab === 'player' ? 'bg-fc-accent text-slate-950 border-fc-accent' : 'bg-slate-900 text-slate-300 border-slate-700'}">⭐ Cầu thủ</button>
           </div>
 
-          ${tab === 'budget' ? `
+          ${tab === 'deduct' ? `
+            <div class="p-3 rounded-2xl bg-slate-900 border border-rose-500/40 space-y-2.5">
+              <div class="text-xs font-bold text-rose-300">⚠️ Lệnh này chỉ trừ <u>Quỹ chuyển nhượng CLB</u> (không trừ tiền cá nhân HLV).</div>
+              <div class="grid grid-cols-4 gap-1.5">
+                <button type="button" onclick="document.getElementById('admin-gift-amount').value='50'" class="py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-rose-300">-50M</button>
+                <button type="button" onclick="document.getElementById('admin-gift-amount').value='200'" class="py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-rose-300">-200M</button>
+                <button type="button" onclick="document.getElementById('admin-gift-amount').value='500'" class="py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-rose-300">-500M</button>
+                <button type="button" onclick="document.getElementById('admin-gift-amount').value='1000'" class="py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-rose-400">-1000M</button>
+              </div>
+              <input id="admin-gift-amount" type="number" step="1" min="1" value="100" placeholder="Số tiền cần trừ (€M)" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-rose-500/40 text-sm font-black text-rose-300 focus:outline-none focus:border-rose-400" />
+            </div>
+          ` : tab === 'budget' ? `
             <div class="p-3 rounded-2xl bg-slate-900 border border-slate-700 space-y-2.5">
               <div class="text-xs font-bold text-amber-300">⚠️ Quà này chỉ cộng vào <u>Quỹ chuyển nhượng CLB</u> (không cộng tiền cá nhân HLV).</div>
               <div class="grid grid-cols-4 gap-1.5">
@@ -12742,7 +12832,7 @@
           `}
 
           <input id="admin-gift-note" type="text" placeholder="Lời nhắn kèm theo (tùy chọn)..." class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:outline-none focus:border-fc-accent" />
-          <button type="button" onclick="sendAdminGift()" class="w-full py-3 rounded-xl bg-gradient-to-r from-amber-400 to-fc-lime text-slate-950 font-black text-sm hover:brightness-110 transition">🎁 Gửi quà ngay cho người chơi</button>
+          <button type="button" onclick="sendAdminGift()" class="w-full py-3 rounded-xl ${tab === 'deduct' ? 'bg-gradient-to-r from-rose-500 to-orange-500 text-white' : 'bg-gradient-to-r from-amber-400 to-fc-lime text-slate-950'} font-black text-sm hover:brightness-110 transition">${tab === 'deduct' ? '➖ Gửi lệnh trừ tiền CLB' : '🎁 Gửi quà ngay cho người chơi'}</button>
         </div>
       `);
       if (tab === 'player') renderAdminPlayerList();
@@ -12803,7 +12893,11 @@
       }
       _pendingAdminGifts = _pendingAdminGifts.filter(x => x.docId !== docId);
       const userClub = clubById(STATE.userClubId);
-      if (g.type === 'budget') {
+      if (g.type === 'deduct_budget') {
+        const amt = Number(g.amount || 0);
+        if (userClub) userClub.budget = Math.max(0, Number((Number(userClub.budget || 0) - amt).toFixed(1)));
+        toast(`⚖️ Admin đã trừ -€${amt.toFixed(1)}M từ Quỹ chuyển nhượng CLB!`, 'warn');
+      } else if (g.type === 'budget') {
         const amt = Number(g.amount || 0);
         if (userClub) userClub.budget = Number((Number(userClub.budget || 0) + amt).toFixed(1));
         toast(`🎁 Đã nhận +€${amt.toFixed(1)}M vào Quỹ chuyển nhượng CLB từ Admin!`, 'success');
@@ -12852,10 +12946,10 @@
           ${_pendingAdminGifts.map(g => `
             <div class="p-2.5 rounded-xl bg-slate-950/80 border border-amber-400/30 flex flex-wrap items-center justify-between gap-2 text-xs">
               <div>
-                <div class="font-black text-white">${g.type === 'budget' ? `💰 +€${Number(g.amount).toFixed(1)}M Quỹ chuyển nhượng CLB` : `⭐ Cầu thủ ${g.playerData?.name || ''} (OVR ${g.playerData?.ovr || '?'})`}</div>
+                <div class="font-black text-white">${g.type === 'deduct_budget' ? `➖ -€${Number(g.amount).toFixed(1)}M Quỹ chuyển nhượng CLB (Điều chỉnh Admin)` : g.type === 'budget' ? `💰 +€${Number(g.amount).toFixed(1)}M Quỹ chuyển nhượng CLB` : `⭐ Cầu thủ ${g.playerData?.name || ''} (OVR ${g.playerData?.ovr || '?'})`}</div>
                 <div class="text-[11px] text-slate-300 italic">"${g.message || 'Chúc bạn chơi game vui vẻ!'}" — từ <b>${g.fromAdmin || 'Admin'}</b></div>
               </div>
-              <button type="button" onclick="claimAdminGift('${g.docId}')" class="px-3.5 py-2 rounded-xl bg-amber-400 hover:brightness-110 text-slate-950 font-black text-xs shrink-0">Nhận ngay</button>
+              <button type="button" onclick="claimAdminGift('${g.docId}')" class="px-3.5 py-2 rounded-xl ${g.type === 'deduct_budget' ? 'bg-rose-500 text-white' : 'bg-amber-400 text-slate-950'} hover:brightness-110 font-black text-xs shrink-0">${g.type === 'deduct_budget' ? 'Áp dụng' : 'Nhận ngay'}</button>
             </div>
           `).join('')}
         </div>
